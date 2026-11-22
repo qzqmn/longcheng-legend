@@ -1,0 +1,20 @@
+# ---- Node ----
+node_modules/
+dist/
+npm-debug.log*
+
+# ---- Runtime data ----
+data/
+*.db
+*.db-wal
+*.db-shm
+
+# ---- Env / secrets ----
+.env
+.env.local
+
+# ---- OS / editor ----
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
