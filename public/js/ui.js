@@ -196,6 +196,7 @@ const UI = (() => {
         </div>
       </div>
       <div id="sys-msg"></div>
+      <div id="announce-bar"></div>
       <div id="chat-box"></div>
       <div id="chat-panel">
         <div id="chat-channels">
@@ -1058,6 +1059,8 @@ const UI = (() => {
     box.scrollTop = box.scrollHeight;
   }
 
+  const ANNOUNCE_KEYS = new Set(['msg.gm_announce', 'msg.siege_start', 'msg.siege_end_winner', 'msg.siege_end_none', 'msg.world_boss_spawn', 'msg.world_boss_down', 'msg.gold_drop', 'msg.level_announce', 'msg.guild_founded', 'msg.siege_hold', 'msg.pk_notice']);
+
   function onSys(key, params) {
     const box = $('sys-msg');
     if (!box) return;
@@ -1075,6 +1078,17 @@ const UI = (() => {
       }
     }
     const text = T(key, p2);
+    // 大型公告走頂部橫幅
+    if (ANNOUNCE_KEYS.has(key)) {
+      const bar = $('announce-bar');
+      if (bar) {
+        bar.textContent = '『' + text + '』';
+        bar.classList.add('show');
+        clearTimeout(bar._hideT);
+        bar._hideT = setTimeout(() => bar.classList.remove('show'), 6000);
+      }
+      return;
+    }
     const div = document.createElement('div');
     div.className = 'sys-line';
     div.textContent = text;
