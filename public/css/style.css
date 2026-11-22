@@ -151,6 +151,9 @@ input, select { font-family: inherit; }
 .settings-box label { display: flex; gap: 8px; align-items: center; }
 .help-box p { line-height: 1.8; }
 .auction-filters { display: flex; gap: 8px; margin-bottom: 8px; }
+.ranking-tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+.ranking-tabs button { background: #2a2010; border: 1px solid #6a4e20; color: #c0a878; padding: 4px 14px; border-radius: 3px; font-size: 13px; }
+.ranking-tabs button.active { background: #8a5a10; color: #fff; }
 .auction-filters select { background: #17100a; border: 1px solid #6a4e20; color: #f0e0b8; padding: 4px; border-radius: 4px; }
 .teleport-list { flex-direction: row; flex-wrap: wrap; }
 .teleport-list .btn { font-size: 13px; padding: 6px 14px; }

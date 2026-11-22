@@ -175,6 +175,15 @@ export function createApi(world: World): express.Router {
     return res.json({ ok: true });
   });
 
+  // 排行榜
+  api.get('/ranking', (_req, res) => {
+    const db = require('./db').getDb();
+    const levels = db.prepare(`SELECT name, level, class_id AS cls FROM characters WHERE deleted = 0 ORDER BY level DESC, exp DESC LIMIT 20`).all();
+    const gold = db.prepare(`SELECT name, gold, level FROM characters WHERE deleted = 0 ORDER BY gold DESC LIMIT 20`).all();
+    const pk = db.prepare(`SELECT name, pk, level FROM characters WHERE deleted = 0 AND pk > 0 ORDER BY pk DESC LIMIT 20`).all();
+    return res.json({ levels, gold, pk });
+  });
+
   // 管理統計(GM)
   api.get('/admin/stats', (req, res) => {
     const auth = req.headers.authorization || '';

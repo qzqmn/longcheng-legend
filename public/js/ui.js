@@ -433,6 +433,17 @@ const UI = (() => {
       case 'guild': bindGuild(el); break;
       case 'auction': bindAuction(el); break;
       case 'signin': bindSignin(el); break;
+      case 'ranking': {
+        loadRanking('levels');
+        el.querySelectorAll('[data-rk]').forEach(b => {
+          b.onclick = () => {
+            el.querySelectorAll('[data-rk]').forEach(x => x.classList.remove('active'));
+            b.classList.add('active');
+            loadRanking(b.dataset.rk);
+          };
+        });
+        break;
+      }
       case 'settings': bindSettings(el); break;
     }
   }
@@ -817,7 +828,28 @@ const UI = (() => {
   function panelRanking() {
     return `
       <div class="panel-title">${T('ui.ranking')} <button class="x" data-close>✕</button></div>
-      <div class="ranking-box">${T('ui.attack_hint')}</div>`;
+      <div class="ranking-tabs">
+        <button data-rk="levels" class="active">${T('stat.level')}</button>
+        <button data-rk="gold">${T('stat.gold')}</button>
+        <button data-rk="pk">${T('stat.pk')}</button>
+      </div>
+      <div class="ranking-list" id="ranking-list">${T('ui.attack_hint')}</div>`;
+  }
+
+  async function loadRanking(kind) {
+    try {
+      const data = await Net.api('GET', '/ranking');
+      const list = data[kind] || [];
+      const el = $('ranking-list');
+      if (!el) return;
+      el.innerHTML = list.map((r, i) => `
+        <div class="member-row">
+          <span>${i + 1}. ${escapeHtml(r.name)}</span>
+          <span>${T(['class.warrior', 'class.wizard', 'class.taoist'][(r.cls || 1) - 1] || '')}</span>
+          <span>Lv${r.level}</span>
+          <span>${kind === 'levels' ? '─' : kind === 'gold' ? r.gold.toLocaleString() + ' 💰' : r.pk}</span>
+        </div>`).join('') || '—';
+    } catch (e) { /* ignore */ }
   }
 
   // ---- settings ----
