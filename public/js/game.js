@@ -23,6 +23,8 @@ const G = (() => {
     npcNear: null,         // npc entity near player
     questState: null,
     ranking: [],
+    shakeUntil: 0,
+    attackAnims: new Map(),   // entityId -> until(攻擊動畫)
   };
 
   function reset() {
@@ -54,8 +56,8 @@ const G = (() => {
     state.effects.push({ x, y, type, until: Date.now() + (type === 'death' ? 900 : 450) });
   }
 
-  function addDmg(x, y, text, crit) {
-    state.dmgNums.push({ x, y, text, crit, until: Date.now() + 900 });
+  function addDmg(x, y, text, crit, heal, dx) {
+    state.dmgNums.push({ x, y, text, crit, heal, dx: dx || (Math.random() - 0.5) * 14, until: Date.now() + 900 });
   }
 
   function entity(id) {

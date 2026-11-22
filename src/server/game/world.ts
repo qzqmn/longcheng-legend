@@ -200,13 +200,11 @@ export class World {
 
   collidesWithEntity(self: Entity, x: number, y: number): boolean {
     const r = 0.3;
+    // 玩家只與玩家/NPC 碰撞;怪物只與 NPC 碰撞(不卡移動,經典手感)
     for (const p of this.playersByCharId.values()) {
       if (p === self || !p.online || p.dead || p.mapId !== self.mapId) continue;
+      if (self.kind === 'monster') continue;
       if (dist(p.x, p.y, x, y) < r * 2) return true;
-    }
-    for (const m of this.monsters.values()) {
-      if (m === self || m.dead || m.mapId !== self.mapId) continue;
-      if (dist(m.x, m.y, x, y) < r * 2) return true;
     }
     for (const e of this.npcEntities.values()) {
       if (e === self || e.mapId !== self.mapId) continue;
@@ -217,6 +215,7 @@ export class World {
 
   // ---------- combat ----------
   applyPlayerHit(attacker: Player, target: Player | Monster, res: { hit: boolean; crit: boolean; dodge: boolean; damage: number }, fx: string) {
+    this.effect(attacker, 'attack');
     if (!res.hit) {
       if (res.dodge) this.effect(target, 'miss');
       return;
@@ -248,6 +247,7 @@ export class World {
   }
 
   monsterAttack(m: Monster, target: Player) {
+    this.effect(m, 'attack');
     const atkMin = m.def.atkMin, atkMax = m.def.atkMax;
     const hitChance = Math.max(0.15, 0.85 + (m.def.acc - target.stats.agi) * 0.025);
     if (!chance(hitChance)) {
@@ -554,11 +554,11 @@ export class World {
     }
   }
 
-  damageNumber(e: Entity, amount: number, crit: boolean) {
+  damageNumber(e: Entity, amount: number, crit: boolean, heal = false) {
     for (const pl of this.playersInMap(e.mapId)) {
       if (!pl.online || !pl.socketId) continue;
       if (dist(pl.x, pl.y, e.x, e.y) > 16) continue;
-      this.io?.sockets.sockets.get(pl.socketId)?.emit('dmg', { id: e.id, n: amount, crit });
+      this.io?.sockets.sockets.get(pl.socketId)?.emit('dmg', { id: e.id, n: amount, crit, heal });
     }
   }
 
@@ -611,7 +611,7 @@ export class World {
     p.attackMode = row.attackMode;
     p.guildId = row.guild_id;
     p.guildRank = row.guild_rank;
-    p.sprite = ['hero_knight_closed', 'hero_wizard_purple', 'hero_hooded_archer'][row.class_id - 1] || 'hero_knight_closed';
+    p.sprite = ['char_warrior', 'char_wizard', 'char_taoist'][row.class_id - 1] || 'char_warrior';
     try {
       p.fromCharData(JSON.parse(row.data || '{}'));
     } catch {

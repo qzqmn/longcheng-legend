@@ -43,14 +43,18 @@
       return c;
     }
 
-    const groups = { characters: [], monsters: [], items: [], props: [] };
+    const groups = { characters: [], monsters: [], items: [], props: [], lpc: [] };
     for (const [id, def] of Object.entries(ATLAS.SPRITES)) {
       if (id.startsWith('hero_') || id === 'maiden') groups.characters.push([id, def]);
       else if (id.startsWith('mon_')) groups.monsters.push([id, def]);
       else if (id.startsWith('item_')) groups.items.push([id, def]);
       else groups.props.push([id, def]);
     }
-    const titles = { characters: '角色', monsters: '怪物', items: '道具', props: '物件' };
+    const titles = { characters: '16px 角色', monsters: '16px 怪物', items: '道具', props: '物件', lpc: 'LPC 紙娃娃角色(四方向動畫)' };
+    // LPC 角色區
+    for (const [id, def] of Object.entries(ATLAS.CHARACTERS)) {
+      groups.lpc.push([id, { sheet: 'lpc-char', layers: def.layers }]);
+    }
     for (const [gname, list] of Object.entries(groups)) {
       const sec = document.createElement('div');
       sec.className = 'section';
@@ -60,15 +64,45 @@
       for (const [id, def] of list) {
         const div = document.createElement('div');
         div.className = 'item';
-        div.appendChild(renderSprite(id, def));
-        const label = document.createElement('div');
-        label.className = 'label';
-        label.textContent = id + ' (' + def.sheet + ' ' + def.c + ',' + def.r + ')';
-        div.appendChild(label);
+        if (def.sheet === 'lpc-char') {
+          div.appendChild(renderLpcChar(def.layers));
+          const label = document.createElement('div');
+          label.className = 'label';
+          label.textContent = id;
+          div.appendChild(label);
+        } else {
+          div.appendChild(renderSprite(id, def));
+          const label = document.createElement('div');
+          label.className = 'label';
+          label.textContent = id + ' (' + def.sheet + ' ' + def.c + ',' + def.r + ')';
+          div.appendChild(label);
+        }
         grid.appendChild(div);
       }
       sec.appendChild(grid);
       root.appendChild(sec);
+    }
+
+    async function renderLpcChar(layers) {
+      const c = document.createElement('canvas');
+      c.width = 64 * 4;   // 四個方向橫排
+      c.height = 64;
+      const ctx = c.getContext('2d');
+      ctx.imageSmoothingEnabled = false;
+      const imgs = {};
+      await Promise.all(layers.map(async l => {
+        const img = new Image();
+        img.src = '/assets/lpc/' + l + '.png';
+        await new Promise((res, rej) => { img.onload = res; img.onerror = rej; });
+        imgs[l] = img;
+      }));
+      // 走動畫第 2 幀的四方向
+      for (let d = 0; d < 4; d++) {
+        for (const l of layers) {
+          ctx.drawImage(imgs[l], 2 * 64, (8 + d) * 64, 64, 64, d * 64, 0, 64, 64);
+        }
+      }
+      return c;
     }
   </script>
 </body>

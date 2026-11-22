@@ -164,17 +164,23 @@ const UI = (() => {
     $('hud').style.display = 'block';
     $('hud').innerHTML = `
       <div id="hud-top">
-        <div class="hud-avatar" id="hud-avatar"></div>
-        <div id="hud-info">
-          <div class="hud-line1"><span id="hud-name"></span> <span id="hud-class"></span> <span id="hud-level" class="badge-lv"></span></div>
-          <div class="hud-bars">
-            <div class="bar hp"><div id="hud-hp-fill" class="fill"></div><span id="hud-hp-text"></span></div>
-            <div class="bar mp"><div id="hud-mp-fill" class="fill"></div><span id="hud-mp-text"></span></div>
-            <div class="bar exp"><div id="hud-exp-fill" class="fill"></div><span id="hud-exp-text"></span></div>
+        <div class="hud-left">
+          <div class="orbs">
+            <div class="orb hp-orb"><div class="orb-fill" id="orb-hp"></div><span class="orb-text" id="orb-hp-text"></span></div>
+            <div class="orb mp-orb"><div class="orb-fill" id="orb-mp"></div><span class="orb-text" id="orb-mp-text"></span></div>
           </div>
-          <div class="hud-line2">
-            <span id="hud-gold" class="hud-gold">💰 0</span>
-            <span id="hud-mapname" class="hud-mapname"></span>
+          <div class="hud-avatar" id="hud-avatar"></div>
+          <div id="hud-info">
+            <div class="hud-line1"><span id="hud-name"></span> <span id="hud-class"></span> <span id="hud-level" class="badge-lv"></span></div>
+            <div class="hud-bars">
+              <div class="bar hp"><div id="hud-hp-fill" class="fill"></div><span id="hud-hp-text"></span></div>
+              <div class="bar mp"><div id="hud-mp-fill" class="fill"></div><span id="hud-mp-text"></span></div>
+              <div class="bar exp"><div id="hud-exp-fill" class="fill"></div><span id="hud-exp-text"></span></div>
+            </div>
+            <div class="hud-line2">
+              <span id="hud-gold" class="hud-gold">💰 0</span>
+              <span id="hud-mapname" class="hud-mapname"></span>
+            </div>
           </div>
         </div>
         <div class="hud-right">
@@ -307,7 +313,17 @@ const UI = (() => {
     $('hud-exp-fill').style.width = (expPct * 100) + '%';
     $('hud-hp-text').textContent = `${Math.ceil(s.hp)}/${s.maxHp}`;
     $('hud-mp-text').textContent = `${Math.ceil(s.mp)}/${s.maxMp}`;
-    $('hud-exp-text').textContent = `${s.level} 級 ${s.exp}/${s.expNext}`;
+    $('hud-exp-text').textContent = `經驗 ${s.exp}/${s.expNext}`;
+    // 紅藍球
+    const orbHp = $('orb-hp'), orbMp = $('orb-mp');
+    if (orbHp) {
+      orbHp.style.background = `conic-gradient(#ff3a2a 0% ${hpPct * 100}%, #2a0a05 ${hpPct * 100}% 100%)`;
+      $('orb-hp-text').textContent = Math.ceil(s.hp);
+    }
+    if (orbMp) {
+      orbMp.style.background = `conic-gradient(#2a7aff 0% ${mpPct * 100}%, #051a3a ${mpPct * 100}% 100%)`;
+      $('orb-mp-text').textContent = Math.ceil(s.mp);
+    }
     $('hud-gold').textContent = '💰 ' + s.gold.toLocaleString();
     if (G.state.map) {
       $('hud-mapname').textContent = T(G.state.map.name || '') || G.state.map.id;

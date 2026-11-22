@@ -6,6 +6,7 @@ const SHEETS = {
   cave: { src: '/assets/sheets/cave.png', tile: 16, gap: 1 },
   rpgpack: { src: '/assets/sheets/rpgpack.png', tile: 16, gap: 0 },
   town: { src: '/assets/sheets/town.png', tile: 16, gap: 0 },
+  rlc: { src: '/assets/sheets/rlc.png', tile: 16, gap: 1 },
 };
 
 // 角色/怪物/道具 sprite(單幀)
@@ -236,10 +237,61 @@ const THEMES = {
   },
 };
 
+// LPC 紙娃娃系統:64px 幀,13列×21行標準網格
+// 動畫塊(每塊4行=上/左/下/右):
+//   spellcast 行0-3(cols0-6) thrust 行4-7(cols0-7) walk 行8-11(cols0-8)
+//   slash 行12-15(cols0-5) shoot 行16-19(cols0-12) hurt 行20(cols0-5)
+const LPC = { tile: 64, cols: 13, rows: 21, base: '/assets/lpc/' };
+const LPC_ANIM = {
+  walk: { rows: [8, 9, 10, 11], frames: 9 },     // 上左下右
+  slash: { rows: [12, 13, 14, 15], frames: 6 },
+  thrust: { rows: [4, 5, 6, 7], frames: 8 },
+  cast: { rows: [0, 1, 2, 3], frames: 7 },
+};
+
+// 角色定義:layers 依序疊加(底→上)
+const CHARACTERS = {
+  // 玩家三職業
+  char_warrior: { layers: ['body_light', 'torso_chain', 'legs_metal', 'feet_metal', 'hair_shortknot', 'wp_spear'] },
+  char_wizard: { layers: ['body_light', 'torso_robe_blue', 'feet_black', 'hair_xlong', 'beard', 'wp_wand'] },
+  char_taoist: { layers: ['body_tanned', 'torso_robe_green', 'feet_brown', 'hair_longknot', 'wp_wand'] },
+  // 怪物(人形)
+  char_orc: { layers: ['body_orc', 'torso_leather', 'legs_teal', 'feet_black', 'hair_mohawk'] },
+  char_orc_archer: { layers: ['body_orc', 'torso_leather', 'legs_magenta', 'feet_black', 'hair_bedhead', 'wp_spear1h'] },
+  char_orc_shaman: { layers: ['body_redorc', 'torso_robe_red', 'feet_black', 'hair_plain', 'wp_wand'] },
+  char_skeleton: { layers: ['body_skeleton', 'wp_spear1h'] },
+  char_skeleton_fighter: { layers: ['body_skeleton', 'torso_leather', 'wp_spear'] },
+  char_zombie: { layers: ['body_tanned2', 'hair_messy1'] },
+  char_zombie_warrior: { layers: ['body_dark', 'torso_leather', 'legs_red', 'feet_black', 'hair_messy2'] },
+  char_dark_warrior: { layers: ['body_dark', 'torso_plate', 'legs_metal', 'feet_metal', 'hair_mohawk', 'wp_spear'] },
+  char_ghoul: { layers: ['body_skeleton', 'hair_unkempt'] },
+  char_wraith: { layers: ['body_dark', 'torso_robe_purple', 'hood_cloth', 'wp_wand'] },
+  char_temple_guard: { layers: ['body_light', 'torso_plate', 'legs_metal', 'feet_metal', 'helm_metal', 'wp_spear'] },
+  char_temple_pontiff: { layers: ['body_dark', 'torso_robe_purple', 'feet_black', 'hair_plain', 'wp_wand'] },
+  char_corrupted_orc: { layers: ['body_redorc', 'torso_chain', 'legs_metal', 'feet_black', 'hair_longhawk'] },
+  char_fire_demon: { layers: ['body_redorc', 'hair_mohawk'] },
+  char_ice_witch: { layers: ['body_f_light', 'torso_robe_white', 'feet_black', 'hair_f_long', 'wp_wand'] },
+  char_dragon_guard: { layers: ['body_dark', 'torso_plategold', 'legs_golden', 'feet_golden', 'helm_golden', 'wp_spear'] },
+  char_castle_guard: { layers: ['body_light', 'torso_chain', 'legs_metal', 'feet_metal', 'helm_chain', 'wp_spear'] },
+  char_siege_beast: { layers: ['body_dark2', 'torso_leather', 'legs_red', 'feet_black', 'hair_longhawk'] },
+  char_tomb_overlord: { layers: ['body_dark', 'torso_plategold', 'legs_golden', 'feet_golden', 'helm_golden', 'wp_spear'] },
+  char_blood_moon_demon: { layers: ['body_redorc', 'torso_plate', 'legs_metal', 'feet_metal', 'hair_longhawk', 'wp_spear'] },
+  char_world_dragon: { layers: ['body_orc', 'torso_plategold', 'legs_golden', 'feet_golden', 'helm_golden', 'wp_spear'] },
+  char_summon_skeleton: { layers: ['body_skeleton', 'wp_spear1h'] },
+  char_summon_beast: { layers: ['body_orc', 'torso_leather', 'legs_teal', 'feet_black', 'hair_mohawk'] },
+  // NPC
+  char_merchant: { layers: ['body_light', 'torso_leather', 'legs_white', 'feet_brown', 'hair_page'] },
+  char_elder: { layers: ['body_light', 'torso_robe_white', 'feet_black', 'hair_long', 'beard'] },
+  char_smith: { layers: ['body_tanned', 'torso_leather', 'legs_magenta', 'feet_black', 'hair_plain', 'beard'] },
+  char_miner: { layers: ['body_tanned', 'torso_leather', 'legs_teal', 'feet_black', 'hair_bedhead'] },
+  char_keeper: { layers: ['body_tanned', 'torso_leather', 'legs_white', 'feet_black', 'hair_bangsshort'] },
+  char_guard: { layers: ['body_light', 'torso_chain', 'legs_metal', 'feet_metal', 'helm_chain', 'wp_spear1h'] },
+};
+
 const TINTS = {
   red: [255, 90, 90], green: [120, 255, 120], blue: [100, 160, 255], yellow: [255, 240, 110],
   purple: [200, 130, 255], cyan: [110, 240, 240], white: [235, 235, 235], gray: [160, 160, 160],
   brown: [190, 150, 110], dark: [110, 110, 120], pink: [255, 160, 200],
 };
 
-export default { SHEETS, SPRITES, ITEM_ICONS, THEMES, TINTS };
+export default { SHEETS, SPRITES, ITEM_ICONS, THEMES, TINTS, LPC, LPC_ANIM, CHARACTERS };

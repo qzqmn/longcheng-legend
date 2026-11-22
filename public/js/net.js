@@ -119,13 +119,20 @@ const Net = (() => {
     const x = e ? e.x : fx.x;
     const y = e ? e.y : fx.y;
     G.addEffect(x, y, fx.type);
+    if (fx.type === 'attack') {
+      G.state.attackAnims.set(fx.id, Date.now() + 450);
+    }
     if (fx.type === 'death' || fx.type === 'levelup') SFX.play(fx.type);
   }
 
   function onDmg(d) {
     const e = G.state.entities.get(d.id);
     if (!e) return;
-    G.addDmg(e.x, e.y, String(d.n), d.crit);
+    G.addDmg(e.x, e.y, String(d.n), d.crit, d.heal);
+    if (!d.heal && d.n > 0) {
+      G.addEffect(e.x, e.y, 'hitflash');
+      if (d.crit) G.state.shakeUntil = Date.now() + 120;
+    }
   }
 
   function send(ev, data, ack) {

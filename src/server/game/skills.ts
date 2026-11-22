@@ -115,7 +115,7 @@ export function castSkill(world: World, p: Player, skillId: string, targetId?: s
         for (const pl of world.playersInMap(p.mapId)) {
           if (dist(pl.x, pl.y, p.x, p.y) <= (skill.aoeRadius || 4)) {
             pl.hp = Math.min(pl.stats.maxHp, pl.hp + heal);
-            world.damageNumber(pl, heal, false);
+            world.damageNumber(pl, heal, false, true);
             pl.markDirty();
           }
         }
@@ -160,7 +160,7 @@ export function castSkill(world: World, p: Player, skillId: string, targetId?: s
       if (skillId === 'taoist_heal') {
         const heal = skill.healPower?.[lv] ?? 40;
         p.hp = Math.min(p.stats.maxHp, p.hp + heal);
-        world.damageNumber(p, heal, false);
+        world.damageNumber(p, heal, false, true);
         world.effect(p, 'heal');
       } else if (skillId === 'taoist_armor') {
         p.buffs[skillId] = { until: t + (skill.duration?.[lv] ?? 30) * 1000, level: lv };

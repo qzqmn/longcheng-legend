@@ -2,6 +2,17 @@
 
 本項目程式碼以 MIT 授權釋出。遊戲美術與音效使用以下 **CC0 (公共領域)** 素材,可自由使用(含商業用途),無需署名。
 
+## 美術素材 — LPC (Liberated Pixel Cup) — CC-BY-SA 3.0 / GPL 3.0 雙授權
+
+| 素材包 | 用途 | 檔案 |
+|---|---|---|
+| Universal-LPC-spritesheet (makrohn) | 角色紙娃娃系統:身體/盔甲/髮型/武器等 50 個部件,四方向走路/攻擊動畫 | `public/assets/lpc/*.png` |
+
+- 來源:https://github.com/makrohn/Universal-LPC-spritesheet
+- 授權:CC-BY-SA 3.0 / GNU GPL 3.0 雙授權(本項目採用 CC-BY-SA 3.0 條款使用)
+- 作者清單:`public/assets/lpc/AUTHORS.txt`
+- **注意**:LPC 美術素材以 CC-BY-SA 3.0 授權,與本項目 MIT 代碼分離;分發時需保留署名與相同方式共享該等美術素材。
+
 ## 美術素材 — Kenney (kenney.nl) — CC0
 
 | 素材包 | 用途 | 檔案 |
