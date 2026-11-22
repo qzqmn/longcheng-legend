@@ -1,0 +1,10 @@
+{
+  "name": "龍城傳奇",
+  "short_name": "龍城傳奇",
+  "description": "網頁版 MMORPG · 致敬經典三職業",
+  "start_url": "/",
+  "display": "fullscreen",
+  "background_color": "#0a0705",
+  "theme_color": "#1a1208",
+  "icons": []
+}

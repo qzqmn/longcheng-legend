@@ -125,41 +125,42 @@ export class GameMap {
     switch (this.theme) {
       case 'grass': {
         groundTile(t.defaultGround);
-        // 草地變體
+        // 草地變體(僅綠色系,低密度)
         for (let i = 0; i < this.w * this.h; i++) {
-          if (rng() < 0.15) this.ground[i] = 1 + Math.floor(rng() * 9);
+          if (rng() < 0.08) this.ground[i] = 1 + Math.floor(rng() * 4);
+          else if (rng() < 0.02) this.ground[i] = 5 + Math.floor(rng() * 3);
         }
         // 水塘
         const ponds = Math.floor(this.w * this.h / 6000);
         for (let p = 0; p < ponds; p++) {
           const cx = 10 + rng() * (this.w - 20), cy = 10 + rng() * (this.h - 20);
           const size = 2 + rng() * 3;
-          this.blob(cx, cy, size, 10 + Math.floor(rng() * 6), true);
+          this.blob(cx, cy, size, 8 + Math.floor(rng() * 6), true);
         }
         // 樹叢
         const clusters = Math.floor(this.w * this.h / 350);
         for (let c = 0; c < clusters; c++) {
           const cx = 6 + rng() * (this.w - 12), cy = 6 + rng() * (this.h - 12);
-          this.blob(cx, cy, 1.5 + rng() * 2.5, 28 + Math.floor(rng() * 12), true);
+          this.blob(cx, cy, 1.5 + rng() * 2.5, 26 + Math.floor(rng() * 12), true);
           // 灌木
-          if (rng() < 0.5) this.blob(cx + 2, cy + 1, 1 + rng(), 40 + Math.floor(rng() * 5), true);
+          if (rng() < 0.5) this.blob(cx + 2, cy + 1, 1 + rng(), 38 + Math.floor(rng() * 5), true);
         }
         // 花
-        for (let f = 0; f < this.w * this.h / 120; f++) {
+        for (let f = 0; f < this.w * this.h / 200; f++) {
           const x = randIntRng(rng, 2, this.w - 3), y = randIntRng(rng, 2, this.h - 3);
-          if (!this.blocked[this.idx(x, y)]) this.ground[this.idx(x, y)] = 26 + Math.floor(rng() * 2);
+          if (!this.blocked[this.idx(x, y)]) this.ground[this.idx(x, y)] = 24 + Math.floor(rng() * 2);
         }
         // 傳送點之間的小路
-        this.connectPortals(16 + Math.floor(rng() * 10));
+        this.connectPortals(14 + Math.floor(rng() * 10));
         break;
       }
       case 'town': {
         groundTile(t.defaultGround);
         for (let i = 0; i < this.w * this.h; i++) {
-          if (rng() < 0.12) this.ground[i] = 1 + Math.floor(rng() * 9);
+          if (rng() < 0.06) this.ground[i] = 1 + Math.floor(rng() * 4);
         }
         // 中央廣場
-        this.fill(this.w / 2 - 10, this.h / 2 - 8, this.w / 2 + 10, this.h / 2 + 8, 65, 'ground');
+        this.fill(this.w / 2 - 10, this.h / 2 - 8, this.w / 2 + 10, this.h / 2 + 8, 63, 'ground');
         // 建築物(實心屋頂塊)
         const buildingCount = 10;
         for (let b = 0; b < buildingCount; b++) {
@@ -169,15 +170,15 @@ export class GameMap {
           // 不要蓋在廣場/安全區
           if (bx < this.w / 2 + 12 && bx + bw > this.w / 2 - 12 && by < this.h / 2 + 10 && by + bh > this.h / 2 - 10) continue;
           const roofStyle = Math.floor(rng() * 3);
-          const baseTile = roofStyle === 0 ? 50 + Math.floor(rng() * 5) : roofStyle === 1 ? 55 + Math.floor(rng() * 4) : 59 + Math.floor(rng() * 3);
+          const baseTile = roofStyle === 0 ? 48 + Math.floor(rng() * 5) : roofStyle === 1 ? 53 + Math.floor(rng() * 4) : 57 + Math.floor(rng() * 3);
           this.fill(bx, by, bx + bw - 1, by + bh - 1, baseTile, 'objects', true);
         }
         // 樹籬/裝飾
         for (let d = 0; d < 30; d++) {
           const x = randIntRng(rng, 2, this.w - 3), y = randIntRng(rng, 2, this.h - 3);
-          if (!this.blocked[this.idx(x, y)]) this.setObject(x, y, 40 + Math.floor(rng() * 5), true);
+          if (!this.blocked[this.idx(x, y)]) this.setObject(x, y, 38 + Math.floor(rng() * 5), true);
         }
-        this.connectPortals(16);
+        this.connectPortals(14);
         break;
       }
       case 'cave':
@@ -253,31 +254,31 @@ export class GameMap {
         break;
       }
       case 'castle': {
-        groundTile(28);
+        groundTile(0);
         for (let i = 0; i < this.w * this.h; i++) {
-          if (rng() < 0.25) this.ground[i] = 29;
+          if (rng() < 0.25) this.ground[i] = 1;
         }
         // 外城牆
         const m = 6;
-        this.fill(m, m, this.w - 1 - m, m, 30 + Math.floor(rng() * 4), 'objects', true);
-        this.fill(m, this.h - 1 - m, this.w - 1 - m, this.h - 1 - m, 31, 'objects', true);
-        this.fill(m, m, m, this.h - 1 - m, 32, 'objects', true);
-        this.fill(this.w - 1 - m, m, this.w - 1 - m, this.h - 1 - m, 33, 'objects', true);
+        this.fill(m, m, this.w - 1 - m, m, 2 + Math.floor(rng() * 4), 'objects', true);
+        this.fill(m, this.h - 1 - m, this.w - 1 - m, this.h - 1 - m, 3, 'objects', true);
+        this.fill(m, m, m, this.h - 1 - m, 4, 'objects', true);
+        this.fill(this.w - 1 - m, m, this.w - 1 - m, this.h - 1 - m, 5, 'objects', true);
         // 城門(下方中央,不阻擋,由城門實體處理)
         const gateX = Math.floor(this.w / 2);
-        this.fill(gateX - 1, this.h - 1 - m, gateX + 1, this.h - 1 - m, 29, 'ground');
+        this.fill(gateX - 1, this.h - 1 - m, gateX + 1, this.h - 1 - m, 1, 'ground');
         for (let gx = gateX - 1; gx <= gateX + 1; gx++) this.blocked[this.idx(gx, this.h - 1 - m)] = 0;
         // 皇宮(上方中央)
         const px = Math.floor(this.w / 2) - 7, py = 10;
-        this.fill(px, py, px + 14, py, 30, 'objects', true);
-        this.fill(px, py + 8, px + 14, py + 8, 30, 'objects', true);
-        this.fill(px, py, px, py + 8, 32, 'objects', true);
-        this.fill(px + 14, py, px + 14, py + 8, 33, 'objects', true);
-        this.fill(px + 5, py + 8, px + 9, py + 8, 28, 'ground');
+        this.fill(px, py, px + 14, py, 2, 'objects', true);
+        this.fill(px, py + 8, px + 14, py + 8, 2, 'objects', true);
+        this.fill(px, py, px, py + 8, 4, 'objects', true);
+        this.fill(px + 14, py, px + 14, py + 8, 5, 'objects', true);
+        this.fill(px + 5, py + 8, px + 9, py + 8, 1, 'ground');
         for (let gx = px + 5; gx <= px + 9; gx++) this.blocked[this.idx(gx, py + 8)] = 0;
         // 裝飾塔樓
-        this.blob(px, py - 2, 1, 30, true);
-        this.blob(px + 14, py - 2, 1, 30, true);
+        this.blob(px, py - 2, 1, 2, true);
+        this.blob(px + 14, py - 2, 1, 2, true);
         break;
       }
     }

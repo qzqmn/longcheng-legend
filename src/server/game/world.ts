@@ -7,6 +7,7 @@ import { physicalDamage, magicDamage, canAttackPlayer, isSafeZone } from './comb
 import { getSkill } from '../data/skills';
 import { getItem } from '../data/items';
 import { getMonster, WORLD_BOSS_ID, NPC_SPRITES } from '../data/monsters';
+import { buildSelfState } from './selfstate';
 import { MAPS, getMapDef } from '../data/maps';
 import { findCharById, saveCharRow, statBump } from '../db';
 import { onWorldBossDeath } from './events';
@@ -465,7 +466,7 @@ export class World {
     p.mapJoinAt = now();
     const socket = this.io?.sockets.sockets.get(p.socketId || '');
     if (socket) {
-      socket.emit('mapjoin', { map: mapId, name: map.name, theme: map.theme, w: map.w, h: map.h, pvp: map.pvp });
+      socket.emit('mapjoin', { id: mapId, map: mapId, name: map.name, theme: map.theme, w: map.w, h: map.h, pvp: map.pvp, minLevel: map.minLevel, maxLevel: map.maxLevel });
     }
   }
 
@@ -516,6 +517,11 @@ export class World {
   }
 
   // ---------- messaging ----------
+  pushSelf(p: Player) {
+    const socket = this.io?.sockets.sockets.get(p.socketId || '');
+    socket?.emit('self', buildSelfState(p));
+  }
+
   notify(p: Player, key: string, params?: Record<string, unknown>, broadcastMap = false) {
     if (broadcastMap) {
       for (const pl of this.playersInMap(p.mapId)) {

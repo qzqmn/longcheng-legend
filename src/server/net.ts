@@ -7,7 +7,6 @@ import type { Player } from './game/entity';
 import { castSkill, basicAttack } from './game/skills';
 import { tryPickup } from './game/drops';
 import { getItem } from './data/items';
-import { expToNext } from './data/exp';
 import { SHOPS } from './data/shops';
 import { guildInfo, guildCreate, guildLeave, guildDisband, guildInvite, guildAcceptInvite, guildKick, guildSetRank, guildTransfer, guildSetNotice } from './game/guild';
 import { auctionList, auctionPut, auctionCancel, auctionBuy } from './game/auction';
@@ -16,6 +15,7 @@ import { dailySignin } from './game/events';
 import { siegeApply, siegeStatus } from './game/siege';
 import { gmCommand } from './game/gm';
 import { makeItemInst } from './game/entity';
+import { buildSelfState } from './game/selfstate';
 import { log } from './util';
 
 export function attachGameSocket(io: Server, world: World) {
@@ -52,9 +52,11 @@ export function attachGameSocket(io: Server, world: World) {
         p = existing;
       } else {
         p = world.loadPlayer(row);
-        p.isGm = user.is_gm === 1;
         p.mutedUntil = getMute(row.id);
       }
+      // 每次進入都刷新權限/禁言(重連沿用舊實例時也要)
+      p.isGm = user.is_gm === 1;
+      p.mutedUntil = getMute(row.id);
       p.socketId = socket.id;
       p.online = true;
       world.playersByCharId.set(row.id, p);
@@ -67,7 +69,7 @@ export function attachGameSocket(io: Server, world: World) {
       world.movePlayerToMap(p, p.mapId, p.x, p.y);
       ack?.({
         ok: true,
-        self: selfState(p),
+        self: buildSelfState(p),
         map: { id: p.mapId, name: p.map.name, theme: p.map.theme, w: p.map.w, h: p.map.h, pvp: p.map.pvp, minLevel: p.map.minLevel, maxLevel: p.map.maxLevel },
         siege: siegeStatus(world),
       });
@@ -329,60 +331,13 @@ export function attachGameSocket(io: Server, world: World) {
   });
 }
 
-function selfState(p: Player) {
-  const equip: Record<string, unknown> = {};
-  for (const [slot, item] of Object.entries(p.equip)) {
-    equip[slot] = item ? { def: item.def, q: item.q, bonus: item.bonus, dur: item.dur } : null;
-  }
-  return {
-    id: p.id,
-    name: p.name,
-    classId: p.classId,
-    gender: p.gender,
-    level: p.level,
-    exp: p.exp,
-    expNext: expToNext(p.level),
-    gold: p.gold,
-    hp: Math.ceil(p.hp),
-    mp: Math.ceil(p.mp),
-    maxHp: p.stats.maxHp,
-    maxMp: p.stats.maxMp,
-    atkMin: p.stats.atkMin,
-    atkMax: p.stats.atkMax,
-    magic: p.stats.magic,
-    tao: p.stats.tao,
-    def: p.stats.def,
-    mdef: p.stats.mdef,
-    acc: p.stats.acc,
-    agi: p.stats.agi,
-    luck: p.stats.luck,
-    atkSpeed: p.stats.atkSpeed,
-    weight: p.stats.weight,
-    maxWeight: p.stats.maxWeight,
-    pk: Math.floor(p.pk),
-    redName: p.redName > 0,
-    attackMode: p.attackMode,
-    guildId: p.guildId,
-    guildRank: p.guildRank,
-    bag: p.bag.map(i => i ? { uid: i.uid, def: i.def, q: i.q, bonus: i.bonus, dur: i.dur, n: i.n } : null),
-    equip,
-    warehouse: p.warehouse.map(i => i ? { uid: i.uid, def: i.def, q: i.q, bonus: i.bonus, dur: i.dur, n: i.n } : null),
-    skills: p.skills,
-    signin: p.signin,
-    quest: p.quest,
-    settings: p.settings,
-    isGm: p.isGm,
-  };
-}
-
 function pushItems(world: World, p: Player) {
   const s = world.io?.sockets.sockets.get(p.socketId || '');
-  s?.emit('self', selfState(p));
+  s?.emit('self', buildSelfState(p));
 }
 
 function equipItem(world: World, p: Player, slot: string, uid: string) {
   const valid = ['weapon', 'armor', 'helmet', 'necklace', 'ring1', 'ring2', 'bracelet1', 'bracelet2', 'medal'];
-  if (!valid.includes(slot)) return;
   const item = p.findBagItem(uid);
   if (!item) return;
   const def = getItem(item.def);
@@ -396,12 +351,16 @@ function equipItem(world: World, p: Player, slot: string, uid: string) {
     world.notify(p, 'msg.not_equippable');
     return;
   }
+  if (slot === 'auto' || slot !== targetSlot && slot !== 'ring2' && slot !== 'bracelet2') {
+    slot = targetSlot;
+  }
+  if (!valid.includes(slot)) return;
   // 戒指/手鐲配對
-  if (def.type === 'ring' && p.equip.ring1) {
+  if (def.type === 'ring' && slot === 'ring1' && p.equip.ring1) {
     if (p.equip.ring2) { world.notify(p, 'msg.slot_full'); return; }
     slot = 'ring2';
   }
-  if (def.type === 'bracelet' && p.equip.bracelet1) {
+  if (def.type === 'bracelet' && slot === 'bracelet1' && p.equip.bracelet1) {
     if (p.equip.bracelet2) { world.notify(p, 'msg.slot_full'); return; }
     slot = 'bracelet2';
   }

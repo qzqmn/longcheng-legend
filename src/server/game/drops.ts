@@ -106,7 +106,10 @@ export function tryPickup(world: World, p: Player): void {
     }
     break;
   }
-  if (picked) p.markDirty();
+  if (picked) {
+    p.markDirty();
+    world.pushSelf(p);
+  }
 }
 
 export function distance(a: { x: number; y: number }, b: { x: number; y: number }): number {

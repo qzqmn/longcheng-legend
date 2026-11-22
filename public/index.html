@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>龍城傳奇 · LongCheng Legend</title>
+  <link rel="stylesheet" href="/css/style.css?v=1" />
+  <link rel="manifest" href="/manifest.json?v=1" />
+  <meta name="theme-color" content="#1a1208" />
+  <script src="/socket.io/socket.io.js"></script>
+</head>
+<body>
+  <div id="conn-status">🟡</div>
+
+  <!-- 登入 -->
+  <div id="screen-login" class="screen">
+    <div class="login-box panel">
+      <h1 data-i18n="game.title">龍城傳奇</h1>
+      <p class="subtitle" data-i18n="game.subtitle">致敬經典 · 網頁傳奇 · 一切靠打</p>
+      <label><span data-i18n="ui.username">帳號</span><input id="login-username" maxlength="16" /></label>
+      <label><span data-i18n="ui.password">密碼</span><input id="login-password" type="password" maxlength="64" /></label>
+      <label><span data-i18n="ui.confirm_password">確認密碼</span><input id="login-confirm" type="password" maxlength="64" /></label>
+      <div class="btn-row">
+        <button class="btn btn-gold" id="btn-login" data-i18n="ui.login">登入</button>
+        <button class="btn" id="btn-register" data-i18n="ui.register">註冊</button>
+      </div>
+      <p class="hint">💡 若伺服器是私人開服,請向開服者索取帳號註冊說明</p>
+    </div>
+  </div>
+
+  <!-- 選角 -->
+  <div id="screen-charselect" class="screen" style="display:none">
+    <div class="charselect-box panel">
+      <h1 data-i18n="ui.select_char">選擇角色</h1>
+      <div class="char-create">
+        <label><span data-i18n="ui.name">角色名</span><input id="char-name" maxlength="12" /></label>
+        <label><span data-i18n="ui.class">職業</span>
+          <select id="char-class">
+            <option value="1">戰士 / Warrior</option>
+            <option value="2">法師 / Wizard</option>
+            <option value="3">道士 / Taoist</option>
+          </select>
+        </label>
+        <label><span data-i18n="ui.gender">性別</span>
+          <select id="char-gender">
+            <option value="0" data-i18n="ui.male">男</option>
+            <option value="1" data-i18n="ui.female">女</option>
+          </select>
+        </label>
+        <p id="char-class-desc" class="class-desc"></p>
+        <button class="btn btn-gold" id="btn-create-char" data-i18n="ui.create_char">創建角色</button>
+      </div>
+      <div id="char-list" class="char-list"></div>
+      <button class="btn" id="btn-back-login" data-i18n="ui.logout">登出</button>
+    </div>
+  </div>
+
+  <!-- 遊戲 -->
+  <div id="screen-game" class="screen" style="display:none">
+    <canvas id="game-canvas"></canvas>
+    <div id="hud" style="display:none"></div>
+  </div>
+
+  <script type="module" src="/js/main.js?v=1"></script>
+</body>
+</html>

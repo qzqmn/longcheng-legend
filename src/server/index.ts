@@ -20,7 +20,13 @@ async function main() {
   app.use(express.json({ limit: '64kb' }));
 
   const pubDir = path.resolve(__dirname, '../../public');
-  app.use(express.static(pubDir, { maxAge: '1h', index: 'index.html' }));
+  app.use(express.static(pubDir, {
+    index: 'index.html',
+    setHeaders(res, filePath) {
+      // 遊戲靜態資源體積小,禁緩存避免更新後客戶端跑舊代碼
+      res.setHeader('Cache-Control', 'no-store');
+    },
+  }));
 
   app.use('/api', createApi(world));
 

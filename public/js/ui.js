@@ -1,0 +1,1066 @@
+// UI: screens, HUD, panels
+import G from './game.js?v=1';
+import I18N from './i18n.js?v=1';
+import Net from './net.js?v=1';
+import SFX from './audio.js?v=1';
+import ATLAS from './atlas.js?v=1';
+
+const T = (k, p) => I18N.t(k, p);
+const $ = id => document.getElementById(id);
+
+const UI = (() => {
+  const panelOpen = new Set();
+  let chatChannel = 'world';
+  let privateTarget = '';
+  let shopCtx = null;
+  let auctionFilter = 'all';
+  let auctionPage = 0;
+
+  // ============ screens ============
+  function showScreen(name) {
+    for (const s of ['login', 'charselect', 'game']) {
+      $(`screen-${s}`).style.display = s === name ? 'flex' : 'none';
+    }
+    G.state.screen = name;
+  }
+
+  function initLogin() {
+    $('btn-login').onclick = async () => {
+      const username = $('login-username').value.trim();
+      const password = $('login-password').value;
+      try {
+        const data = await Net.api('POST', '/login', { username, password });
+        G.state.token = data.token;
+        UI.persistToken();
+        SFX.play('confirm');
+        loadCharSelect();
+      } catch (e) {
+        alert('登入失敗: ' + e.message);
+      }
+    };
+    $('btn-register').onclick = async () => {
+      const username = $('login-username').value.trim();
+      const password = $('login-password').value;
+      const confirm = $('login-confirm').value;
+      if (password !== confirm) {
+        alert('兩次密碼不一致');
+        return;
+      }
+      try {
+        const data = await Net.api('POST', '/register', { username, password });
+        G.state.token = data.token;
+        UI.persistToken();
+        SFX.play('confirm');
+        loadCharSelect();
+      } catch (e) {
+        alert('註冊失敗: ' + e.message);
+      }
+    };
+    const saved = localStorage.getItem('lcl-username');
+    if (saved) $('login-username').value = saved;
+    $('login-username').onchange = () => localStorage.setItem('lcl-username', $('login-username').value);
+  }
+
+  async function loadCharSelect() {
+    const data = await Net.api('GET', '/characters');
+    G.state.chars = data.chars;
+    showScreen('charselect');
+    renderCharList();
+    // 綁定創角
+    $('btn-create-char').onclick = async () => {
+      const name = $('char-name').value.trim();
+      const classId = parseInt($('char-class').value, 10);
+      const gender = parseInt($('char-gender').value, 10);
+      if (!name) { alert(T('ui.name') + '?'); return; }
+      try {
+        await Net.api('POST', '/characters', { name, classId, gender });
+        SFX.play('confirm');
+        loadCharSelect();
+      } catch (e) {
+        alert('創角失敗: ' + e.message);
+      }
+    };
+    $('char-class').onchange = () => renderCharList();
+    $('btn-back-login').onclick = () => {
+      localStorage.removeItem('lcl-token');
+      G.state.token = null;
+      showScreen('login');
+    };
+    applyLang();
+  }
+
+  function renderCharList() {
+    const list = $('char-list');
+    list.innerHTML = '';
+    const selectedClass = parseInt($('char-class').value, 10);
+    for (const c of G.state.chars) {
+      const div = document.createElement('div');
+      div.className = 'char-card';
+      div.innerHTML = `
+        <div class="char-name">${escapeHtml(c.name)}</div>
+        <div class="char-info">${T(c.className)} · ${T('stat.level')} ${c.level}${c.online ? ' · <span style="color:#3ad93a">' + T('ui.online') + '</span>' : ''}</div>
+        <div class="char-btns">
+          <button class="btn btn-gold" data-enter="${c.id}">${T('ui.enter_game')}</button>
+          <button class="btn btn-red" data-del="${c.id}">${T('ui.delete_char')}</button>
+        </div>`;
+      list.appendChild(div);
+    }
+    list.querySelectorAll('[data-enter]').forEach(btn => {
+      btn.onclick = () => enterGame(parseInt(btn.dataset.enter, 10));
+    });
+    list.querySelectorAll('[data-del]').forEach(btn => {
+      btn.onclick = async () => {
+        if (!confirm(T('ui.delete_char') + '?')) return;
+        try {
+          await Net.api('DELETE', '/characters/' + btn.dataset.del);
+          loadCharSelect();
+        } catch (e) {
+          alert(e.message);
+        }
+      };
+    });
+    // class preview
+    const cls = parseInt($('char-class').value, 10);
+    $('char-class-desc').textContent = T('class.d_' + ['warrior', 'wizard', 'taoist'][cls - 1]);
+  }
+
+  async function enterGame(charId) {
+    Net.connect(G.state.token);
+    // wait for connect
+    await new Promise(resolve => {
+      if (Net.connected) return resolve();
+      const check = setInterval(() => {
+        if (Net.connected) { clearInterval(check); resolve(); }
+      }, 50);
+      setTimeout(() => { clearInterval(check); resolve(); }, 5000);
+    });
+    const result = await Net.enter(charId);
+    if (!result || !result.ok) {
+      alert('進入遊戲失敗');
+      return;
+    }
+    G.state.self = result.self;
+    G.state.map = { ...result.map, portals: [], ground: null, objects: null };
+    G.state.siege = result.siege;
+    applyLang();
+    showScreen('game');
+    buildHud();
+    refreshSelf();
+    Net.send('siege', { op: 'status' });
+  }
+
+  function applyLang() {
+    // apply language to all [data-i18n] elements
+    document.querySelectorAll('[data-i18n]').forEach(el => {
+      el.textContent = T(el.dataset.i18n);
+    });
+    document.querySelectorAll('[data-i18n-ph]').forEach(el => {
+      el.placeholder = T(el.dataset.i18nPh);
+    });
+  }
+
+  // ============ HUD ============
+  function buildHud() {
+    $('hud').style.display = 'block';
+    $('hud').innerHTML = `
+      <div id="hud-top">
+        <div class="hud-avatar" id="hud-avatar"></div>
+        <div id="hud-info">
+          <div class="hud-line1"><span id="hud-name"></span> <span id="hud-class"></span> <span id="hud-level" class="badge-lv"></span></div>
+          <div class="hud-bars">
+            <div class="bar hp"><div id="hud-hp-fill" class="fill"></div><span id="hud-hp-text"></span></div>
+            <div class="bar mp"><div id="hud-mp-fill" class="fill"></div><span id="hud-mp-text"></span></div>
+            <div class="bar exp"><div id="hud-exp-fill" class="fill"></div><span id="hud-exp-text"></span></div>
+          </div>
+          <div class="hud-line2">
+            <span id="hud-gold" class="hud-gold">💰 0</span>
+            <span id="hud-mapname" class="hud-mapname"></span>
+          </div>
+        </div>
+        <div class="hud-right">
+          <div id="mode-select">
+            <select id="mode-sel">
+              <option value="0">${T('ui.mode_peace')}</option>
+              <option value="1">${T('ui.mode_all')}</option>
+              <option value="2">${T('ui.mode_guild')}</option>
+              <option value="3">${T('ui.mode_justice')}</option>
+            </select>
+          </div>
+          <div id="minimap-wrap"><canvas id="minimap-canvas" width="160" height="160"></canvas></div>
+        </div>
+      </div>
+      <div id="sys-msg"></div>
+      <div id="chat-box"></div>
+      <div id="chat-panel">
+        <div id="chat-channels">
+          <button data-ch="world">${T('ui.ch_world')}</button>
+          <button data-ch="guild">${T('ui.ch_guild')}</button>
+          <button data-ch="private">${T('ui.ch_private')}</button>
+        </div>
+        <input id="chat-input" placeholder="" />
+        <button id="chat-send">${T('ui.send')}</button>
+      </div>
+      <div id="skill-bar"></div>
+      <div id="action-bar">
+        <button class="abtn" data-panel="bag">🎒${T('ui.bag')}</button>
+        <button class="abtn" data-panel="char">👤${T('ui.attributes')}</button>
+        <button class="abtn" data-panel="skills">📖${T('ui.skills')}</button>
+        <button class="abtn" data-panel="guild">⚔️${T('ui.guild')}</button>
+        <button class="abtn" data-panel="auction">🏛️${T('ui.auction')}</button>
+        <button class="abtn" data-panel="signin">🎁${T('ui.signin')}</button>
+        <button class="abtn" data-panel="ranking">🏆${T('ui.ranking')}</button>
+        <button class="abtn" data-panel="settings">⚙️${T('ui.settings')}</button>
+        <button class="abtn" data-panel="help">❓${T('ui.help')}</button>
+      </div>
+      <div id="mode-select">
+        <select id="mode-sel">
+          <option value="0">${T('ui.mode_peace')}</option>
+          <option value="1">${T('ui.mode_all')}</option>
+          <option value="2">${T('ui.mode_guild')}</option>
+          <option value="3">${T('ui.mode_justice')}</option>
+        </select>
+      </div>
+      <div id="panel-layer"></div>
+      <div id="joystick"><div id="joystick-base"><div id="joystick-knob"></div></div></div>
+      <div id="portals-hint"></div>
+    `;
+    // chat
+    $('chat-send').onclick = sendChat;
+    $('chat-input').addEventListener('keydown', e => { if (e.code === 'Enter') sendChat(); });
+    $('chat-channels').querySelectorAll('button').forEach(b => {
+      b.onclick = () => {
+        chatChannel = b.dataset.ch;
+        $('chat-channels').querySelectorAll('button').forEach(x => x.classList.remove('active'));
+        b.classList.add('active');
+        $('chat-input').placeholder = chatChannel === 'private' ? T('ui.to_whom') + '(玩家名) ' : '';
+        privateTarget = '';
+      };
+    });
+    $('chat-channels').querySelector('[data-ch="world"]').classList.add('active');
+    // action buttons
+    $('action-bar').querySelectorAll('.abtn').forEach(b => {
+      b.onclick = () => togglePanel(b.dataset.panel);
+    });
+    // attack mode
+    $('mode-sel').value = String(G.state.self.attackMode || 0);
+    $('mode-sel').onchange = () => Net.send('attackmode', parseInt($('mode-sel').value, 10));
+    // skill bar
+    renderSkillBar();
+    // minimap canvas
+    drawMinimap();
+  }
+
+  function sendChat() {
+    const input = $('chat-input');
+    const text = input.value.trim();
+    if (!text) return;
+    if (text.startsWith('/gm ')) {
+      Net.send('gm', text.slice(4));
+      input.value = '';
+      return;
+    }
+    if (chatChannel === 'private') {
+      if (!privateTarget) {
+        privateTarget = text.split(' ')[0];
+        input.value = '';
+        input.placeholder = '對 ' + privateTarget + ' 說:';
+        return;
+      }
+      Net.send('chat', { ch: 'private', text, target: privateTarget });
+    } else {
+      Net.send('chat', { ch: chatChannel, text });
+    }
+    input.value = '';
+  }
+
+  function renderSkillBar() {
+    const bar = $('skill-bar');
+    bar.innerHTML = '';
+    const s = G.state.self;
+    if (!s) return;
+    const ids = Object.keys(s.skills || {});
+    ids.forEach((sk, i) => {
+      G.state.skillSlots[i] = sk;
+      const btn = document.createElement('button');
+      btn.className = 'skill-slot';
+      btn.title = T(sk);
+      btn.textContent = (i + 1);
+      btn.onclick = () => {
+        const target = G.state.selectedTarget;
+        Net.send('cast', { skill: sk, target });
+      };
+      bar.appendChild(btn);
+    });
+  }
+
+  function refreshSelf() {
+    const s = G.state.self;
+    if (!s) return;
+    $('hud-name').textContent = s.name;
+    $('hud-class').textContent = T(['class.warrior', 'class.wizard', 'class.taoist'][s.classId - 1]);
+    $('hud-level').textContent = 'Lv' + s.level;
+    const hpPct = Math.max(0, Math.min(1, s.hp / s.maxHp));
+    const mpPct = Math.max(0, Math.min(1, s.mp / s.maxMp));
+    const expPct = s.expNext > 0 ? Math.min(1, s.exp / s.expNext) : 1;
+    $('hud-hp-fill').style.width = (hpPct * 100) + '%';
+    $('hud-mp-fill').style.width = (mpPct * 100) + '%';
+    $('hud-exp-fill').style.width = (expPct * 100) + '%';
+    $('hud-hp-text').textContent = `${Math.ceil(s.hp)}/${s.maxHp}`;
+    $('hud-mp-text').textContent = `${Math.ceil(s.mp)}/${s.maxMp}`;
+    $('hud-exp-text').textContent = `${s.level} 級 ${s.exp}/${s.expNext}`;
+    $('hud-gold').textContent = '💰 ' + s.gold.toLocaleString();
+    if (G.state.map) {
+      $('hud-mapname').textContent = T(G.state.map.name || '') || G.state.map.id;
+    }
+    // avatar color by class
+    $('hud-avatar').style.background = ['#b33', '#36c', '#3a6'][s.classId - 1];
+    $('hud-avatar').textContent = s.name.slice(0, 1);
+    // panel refresh if open
+    if (panelOpen.has('char')) renderCharPanel();
+    if (panelOpen.has('bag')) renderBagPanel();
+    if (panelOpen.has('skills')) renderSkillsPanel();
+  }
+
+  function drawMinimap() {
+    const canvas = $('minimap-canvas');
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    const m = G.state.map;
+    const me = G.state.self;
+    if (!m || !me) return;
+    const scale = 160 / Math.max(m.w, m.h);
+    const ox = (160 - m.w * scale) / 2;
+    const oy = (160 - m.h * scale) / 2;
+    // 地形底
+    const groundColors = { town: '#5a6a3a', grass: '#4a7c3f', cave: '#3a3438', dungeon: '#2e2a30', temple: '#4a4438', mine: '#3a3438', castle: '#6a5c3a' };
+    ctx.fillStyle = groundColors[m.theme] || '#333';
+    ctx.fillRect(ox, oy, m.w * scale, m.h * scale);
+    // 阻擋格(樹/牆/水)
+    ctx.fillStyle = 'rgba(0,0,0,0.55)';
+    for (let i = 0; i < m.w * m.h; i++) {
+      if (m.blocked && m.blocked[i]) {
+        ctx.fillRect(ox + (i % m.w) * scale, oy + Math.floor(i / m.w) * scale, Math.max(1, scale), Math.max(1, scale));
+      }
+    }
+    // 傳送點
+    ctx.fillStyle = '#55ccff';
+    for (const p of m.portals || []) {
+      ctx.beginPath();
+      ctx.arc(ox + p.fromX * scale, oy + p.fromY * scale, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // NPC
+    ctx.fillStyle = '#ffcc33';
+    for (const n of m.npcs || []) {
+      ctx.fillRect(ox + n.x * scale - 1, oy + n.y * scale - 1, 2, 2);
+    }
+    // 其他玩家
+    ctx.fillStyle = '#ffffff';
+    for (const e of G.state.entities.values()) {
+      if (e.kind === 'player') ctx.fillRect(ox + e.x * scale - 1, oy + e.y * scale - 1, 2, 2);
+    }
+    // 怪物(小點)
+    ctx.fillStyle = '#ff6040';
+    for (const e of G.state.entities.values()) {
+      if (e.kind === 'monster') ctx.fillRect(ox + e.x * scale, oy + e.y * scale, 1.2, 1.2);
+    }
+    // 自己(箭頭)
+    ctx.fillStyle = '#ffd94a';
+    const sx = ox + me.x * scale, sy = oy + me.y * scale;
+    ctx.beginPath();
+    ctx.arc(sx, sy, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#000';
+    ctx.beginPath();
+    ctx.arc(sx, sy, 1.5, 0, Math.PI * 2);
+    ctx.fill();
+    // 邊框
+    ctx.strokeStyle = '#6a4e20';
+    ctx.strokeRect(ox, oy, m.w * scale, m.h * scale);
+  }
+
+  // ============ panels ============
+  function togglePanel(name) {
+    if (panelOpen.has(name)) {
+      closePanel(name);
+    } else {
+      openPanel(name);
+    }
+  }
+
+  function openPanel(name) {
+    panelOpen.add(name);
+    SFX.play('open');
+    const layer = $('panel-layer');
+    let html = '';
+    switch (name) {
+      case 'bag': html = panelBag(); break;
+      case 'char': html = panelChar(); break;
+      case 'skills': html = panelSkills(); break;
+      case 'guild': html = panelGuild(); break;
+      case 'auction': html = panelAuction(); break;
+      case 'signin': html = panelSignin(); break;
+      case 'ranking': html = panelRanking(); break;
+      case 'settings': html = panelSettings(); break;
+      case 'help': html = panelHelp(); break;
+    }
+    const div = document.createElement('div');
+    div.className = 'panel';
+    div.id = 'panel-' + name;
+    div.innerHTML = html;
+    layer.appendChild(div);
+    bindPanel(name);
+  }
+
+  function closePanel(name) {
+    panelOpen.delete(name);
+    const el = $('panel-' + name);
+    if (el) el.remove();
+  }
+
+  function closePanels() {
+    for (const name of [...panelOpen]) closePanel(name);
+  }
+
+  function bindPanel(name) {
+    const el = $('panel-' + name);
+    if (!el) return;
+    el.querySelectorAll('[data-close]').forEach(b => b.onclick = () => closePanel(name));
+    switch (name) {
+      case 'bag': bindBag(el); break;
+      case 'char': bindChar(el); break;
+      case 'skills': bindSkills(el); break;
+      case 'guild': bindGuild(el); break;
+      case 'auction': bindAuction(el); break;
+      case 'signin': bindSignin(el); break;
+      case 'settings': bindSettings(el); break;
+    }
+  }
+
+  function itemHtml(item, opts = {}) {
+    if (!item) return '<div class="cell empty"></div>';
+    const qColors = ['#d8d8d8', '#4cff4c', '#4cb8ff', '#c44cff', '#ffcc33'];
+    const qNames = ['quality.white', 'quality.green', 'quality.blue', 'quality.purple', 'quality.gold'];
+    const name = T(item.def && item.def.startsWith('item.') ? item.def : 'item.' + item.def) || item.def;
+    const color = qColors[item.q] || '#ffffff';
+    let title = `${name} [${T(qNames[item.q] || '')}]`;
+    if (item.bonus && Object.keys(item.bonus).length > 0) {
+      for (const [k, v] of Object.entries(item.bonus)) {
+        title += `\n+${v} ${T('stat.' + k) || k}`;
+      }
+    }
+    return `<div class="cell item-cell" data-uid="${item.uid}" style="color:${color}" title="${escapeHtml(title)}">
+      ${itemIcon(item)}<span class="cnt">${item.n > 1 ? item.n : ''}</span></div>`;
+  }
+
+  function itemIcon(item) {
+    const def = item.def;
+    const spriteId = ATLAS.ITEM_ICONS[def] || (def && def.startsWith('item.') ? def : 'item_gem_gold');
+    // map item def id to icon key
+    const keyMap = { p_hp_s: 'potion_red', p_hp_m: 'potion_red', p_hp_l: 'potion_red', p_mp_s: 'potion_blue', p_mp_m: 'potion_blue', p_mp_l: 'potion_blue', p_hpmp: 'potion_both' };
+    const iconKey = keyMap[def] || (def || '').split('_')[0];
+    const emojis = {
+      sword: '🗡️', staff: '🪄', fan: '🪭', armor: '🥋', helmet: '🪖', necklace: '📿', ring: '💍',
+      bracelet: '⛓️', medal: '🎖️', potion_red: '🧪', potion_blue: '🧪', potion_both: '🧪',
+      book: '📕', ore_copper: '🪨', ore_silver: '🪨', ore_gold: '🪨', token: '🎫', pickaxe: '⛏️',
+      scroll: '📜', elixir: '⚗️',
+    };
+    return `<span class="item-emoji">${emojis[iconKey] || emojis[def] || '✨'}</span>`;
+  }
+
+  // ---- bag ----
+  function panelBag() {
+    const s = G.state.self;
+    let cells = '';
+    for (let i = 0; i < 40; i++) {
+      cells += itemHtml(s.bag[i] || null);
+    }
+    let whCells = '';
+    for (let i = 0; i < 40; i++) {
+      whCells += itemHtml(s.warehouse[i] || null, { wh: true });
+    }
+    return `
+      <div class="panel-title">${T('ui.bag')} (${s.bag.filter(x => x).length}/40) <button class="x" data-close>✕</button></div>
+      <div class="bag-grid">${cells}</div>
+      <div class="item-actions" id="item-actions">
+        <button data-act="use">${T('ui.use')}</button>
+        <button data-act="equip">${T('ui.equip_btn')}</button>
+        <button data-act="sell">${T('ui.sell')}</button>
+        <button data-act="drop">${T('ui.drop')}</button>
+        <button data-act="warehouse">${T('ui.put_warehouse')}</button>
+        <button data-act="auction">${T('ui.auction')}</button>
+      </div>
+      <div class="panel-subtitle">${T('ui.warehouse')} (${s.warehouse.length}/100)</div>
+      <div class="bag-grid wh">${whCells}</div>`;
+  }
+
+  let selectedItemUid = null;
+  function bindBag(el) {
+    el.querySelectorAll('.item-cell').forEach(cell => {
+      cell.onclick = () => {
+        el.querySelectorAll('.item-cell').forEach(x => x.classList.remove('selected'));
+        cell.classList.add('selected');
+        selectedItemUid = cell.dataset.uid;
+      };
+    });
+    el.querySelectorAll('[data-act]').forEach(b => {
+      b.onclick = () => {
+        if (!selectedItemUid) return;
+        const act = b.dataset.act;
+        switch (act) {
+          case 'use': Net.send('use', selectedItemUid); break;
+          case 'equip': Net.send('equip', { slot: 'auto', uid: selectedItemUid }); break;
+          case 'sell': Net.send('shop', { op: 'sell', uid: selectedItemUid, n: 1 }); break;
+          case 'drop': Net.send('drop', { uid: selectedItemUid, n: 1 }); break;
+          case 'warehouse': Net.send('warehouse', { op: 'put', uid: selectedItemUid }); break;
+          case 'auction': openAuctionPut(selectedItemUid); break;
+        }
+        selectedItemUid = null;
+      };
+    });
+  }
+
+  function renderBagPanel() {
+    const el = $('panel-bag');
+    if (!el) return;
+    const html = panelBag();
+    const newEl = document.createElement('div');
+    newEl.className = 'panel';
+    newEl.id = 'panel-bag';
+    newEl.innerHTML = html;
+    el.replaceWith(newEl);
+    bindBag(newEl);
+  }
+
+  // ---- char/equip ----
+  function panelChar() {
+    const s = G.state.self;
+    const slots = ['weapon', 'armor', 'helmet', 'necklace', 'ring1', 'ring2', 'bracelet1', 'bracelet2', 'medal'];
+    let equipCells = '';
+    for (const slot of slots) {
+      equipCells += `<div class="equip-slot" data-slot="${slot}">
+        <div class="slot-label">${T('slot.' + slot)}</div>
+        ${itemHtml(s.equip[slot] || null)}
+      </div>`;
+    }
+    const stats = [
+      ['stat.atk', `${s.atkMin}-${s.atkMax}`],
+      ['stat.magic', s.magic], ['stat.tao', s.tao],
+      ['stat.def', s.def], ['stat.mdef', s.mdef],
+      ['stat.acc', s.acc], ['stat.agi', s.agi],
+      ['stat.luck', s.luck], ['stat.weight', `${s.weight}/${s.maxWeight}`],
+      ['stat.pk', s.pk],
+    ];
+    const statRows = stats.map(([k, v]) => `<div class="stat-row"><span>${T(k)}</span><span>${v}</span></div>`).join('');
+    return `
+      <div class="panel-title">${T('ui.attributes')} <button class="x" data-close>✕</button></div>
+      <div class="char-panel">
+        <div class="equip-grid">${equipCells}</div>
+        <div class="stats-box">${statRows}</div>
+      </div>`;
+  }
+
+  function bindChar(el) {
+    el.querySelectorAll('.equip-slot .item-cell').forEach(cell => {
+      cell.onclick = () => {
+        const slot = cell.closest('.equip-slot').dataset.slot;
+        Net.send('unequip', { slot });
+      };
+    });
+  }
+
+  function renderCharPanel() {
+    const el = $('panel-char');
+    if (!el) return;
+    const newEl = document.createElement('div');
+    newEl.className = 'panel';
+    newEl.id = 'panel-char';
+    newEl.innerHTML = panelChar();
+    el.replaceWith(newEl);
+    bindChar(newEl);
+  }
+
+  // ---- skills ----
+  function panelSkills() {
+    const s = G.state.self;
+    const rows = Object.entries(s.skills || {}).map(([id, sk]) => `
+      <div class="skill-row" data-skill="${id}">
+        <span class="skill-name">${T(id)}</span>
+        <span class="skill-lv">Lv${sk.level}</span>
+        <span class="skill-desc">${T(id.replace('skill.', 'skill.d_')) || ''}</span>
+      </div>`).join('');
+    return `
+      <div class="panel-title">${T('ui.skills')} <button class="x" data-close>✕</button></div>
+      <div class="skills-list">${rows || T('msg.skill_unknown')}</div>`;
+  }
+
+  function bindSkills(el) {
+    el.querySelectorAll('.skill-row').forEach(row => {
+      row.onclick = () => {
+        const skill = row.dataset.skill;
+        Net.send('cast', { skill, target: G.state.selectedTarget });
+      };
+    });
+  }
+
+  function renderSkillsPanel() {
+    const el = $('panel-skills');
+    if (!el) return;
+    const newEl = document.createElement('div');
+    newEl.className = 'panel';
+    newEl.id = 'panel-skills';
+    newEl.innerHTML = panelSkills();
+    el.replaceWith(newEl);
+    bindSkills(newEl);
+  }
+
+  // ---- shop ----
+  function openShop(shopId) {
+    shopCtx = shopId;
+    Net.send('shop', { op: 'list', shopId });
+    panelOpen.add('shop');
+  }
+
+  function onShopList(data) {
+    const old = $('panel-shop');
+    if (old) old.remove();
+    let rows = '';
+    for (const it of data.items) {
+      rows += `<div class="shop-row">
+        <span class="shop-name">${T(it.name) || it.name}</span>
+        <span class="shop-price">${it.price} 💰</span>
+        <button class="btn-sm" data-buy="${it.item}">${T('ui.buy')}</button>
+      </div>`;
+    }
+    const div = document.createElement('div');
+    div.className = 'panel';
+    div.id = 'panel-shop';
+    div.innerHTML = `<div class="panel-title">${T('ui.shop')} <button class="x" data-close>✕</button></div>
+      <div class="shop-list">${rows}</div>`;
+    $('panel-layer').appendChild(div);
+    div.querySelector('[data-close]').onclick = () => { div.remove(); panelOpen.delete('shop'); };
+    div.querySelectorAll('[data-buy]').forEach(b => {
+      b.onclick = () => {
+        Net.send('shop', { op: 'buy', shopId: shopCtx, item: b.dataset.buy, n: 1 });
+        SFX.play('coins');
+      };
+    });
+  }
+
+  // ---- warehouse standalone ----
+  function openWarehouse() {
+    Net.send('warehouse', { op: 'put', uid: '__none__' });
+  }
+
+  // ---- guild ----
+  function panelGuild() {
+    const g = G.state.guild;
+    if (!g) {
+      return `
+        <div class="panel-title">${T('ui.guild')} <button class="x" data-close>✕</button></div>
+        <div class="guild-empty">
+          <p>${T('msg.no_guild')}</p>
+          <p>${T('msg.guild_level')}</p>
+          <input id="guild-name-input" placeholder="${T('ui.guild_name')}" maxlength="10" />
+          <button class="btn btn-gold" data-guild="create">${T('ui.create_guild')}</button>
+        </div>`;
+    }
+    const members = g.members.map(m => `
+      <div class="member-row">
+        <span>${escapeHtml(m.name)}</span>
+        <span>Lv${m.level}</span>
+        <span>${m.online ? '🟢' : '⚪'}</span>
+        <span>${m.rank === 2 ? T('ui.leader') : m.rank === 1 ? T('ui.vice') : T('ui.member')}</span>
+      </div>`).join('');
+    return `
+      <div class="panel-title">${T('ui.guild')} — ${escapeHtml(g.name)} <button class="x" data-close>✕</button></div>
+      <div class="guild-info">
+        <p>${T('ui.leader')}: ${escapeHtml(g.leader)} · ${T('ui.online')}: ${g.members.filter(m => m.online).length}/${g.members.length}</p>
+        <p>${T('ui.notice')}: ${escapeHtml(g.notice || '-')}</p>
+      </div>
+      <div class="guild-actions">
+        <input id="guild-target" placeholder="${T('ui.name')}" />
+        <button class="btn-sm" data-guild="invite">${T('ui.join_guild')}</button>
+        <button class="btn-sm" data-guild="kick">${T('ui.kick')}</button>
+        <button class="btn-sm" data-guild="rank">${T('ui.promote')}</button>
+        <button class="btn-sm" data-guild="transfer">${T('ui.transfer')}</button>
+        <button class="btn-sm" data-guild="leave">${T('ui.leave_guild')}</button>
+        <button class="btn-sm btn-red" data-guild="disband">${T('ui.disband_guild')}</button>
+      </div>
+      <div class="members-list">${members}</div>`;
+  }
+
+  function bindGuild(el) {
+    el.querySelectorAll('[data-guild]').forEach(b => {
+      b.onclick = () => {
+        const op = b.dataset.guild;
+        const target = $('guild-target') ? $('guild-target').value.trim() : '';
+        if (op === 'create') {
+          const name = $('guild-name-input').value.trim();
+          Net.send('guild', { op, name });
+        } else if (op === 'invite' || op === 'kick' || op === 'rank' || op === 'transfer') {
+          if (!target) return;
+          Net.send('guild', { op, name: target, rank: op === 'rank' ? 1 : 0 });
+        } else {
+          Net.send('guild', { op });
+        }
+        SFX.play('click');
+      };
+    });
+  }
+
+  function onGuildInfo(data) {
+    G.state.guild = data.guild;
+    if (panelOpen.has('guild')) {
+      const el = $('panel-guild');
+      if (el) {
+        const newEl = document.createElement('div');
+        newEl.className = 'panel';
+        newEl.id = 'panel-guild';
+        newEl.innerHTML = panelGuild();
+        el.replaceWith(newEl);
+        bindGuild(newEl);
+      }
+    }
+  }
+
+  function onGuildInvite(data) {
+    if (confirm(`${data.inviter} ${T('msg.invited')} — ${data.name}?`)) {
+      Net.send('guild', { op: 'accept', accept: true });
+    } else {
+      Net.send('guild', { op: 'accept', accept: false });
+    }
+  }
+
+  // ---- auction ----
+  function panelAuction() {
+    const filterOpts = ['all', 'weapon', 'armor', 'helmet', 'necklace', 'ring', 'bracelet', 'medal', 'potion', 'book', 'ore', 'material']
+      .map(f => `<option value="${f}" ${f === auctionFilter ? 'selected' : ''}>${f === 'all' ? T('ui.filter_all') : T('ui.filter_' + f) || f}</option>`).join('');
+    const rows = (G.state.auctionItems || []).map(a => `
+      <div class="auction-row">
+        <span style="color:${['#d8d8d8', '#4cff4c', '#4cb8ff', '#c44cff', '#ffcc33'][a.q]}">${T(a.name) || a.name}${a.n > 1 ? ' x' + a.n : ''}</span>
+        <span>Lv${a.levelReq}+</span>
+        <span>${a.price.toLocaleString()} 💰</span>
+        <button class="btn-sm" data-buy="${a.id}">${T('ui.buy')}</button>
+      </div>`).join('');
+    return `
+      <div class="panel-title">${T('ui.auction')} <button class="x" data-close>✕</button></div>
+      <div class="auction-filters">
+        <select id="auction-filter">${filterOpts}</select>
+        <button class="btn-sm" data-a="refresh">🔄</button>
+      </div>
+      <div class="auction-list">${rows || '—'}</div>`;
+  }
+
+  function bindAuction(el) {
+    el.querySelectorAll('[data-buy]').forEach(b => {
+      b.onclick = () => {
+        Net.send('auction', { op: 'buy', id: parseInt(b.dataset.buy, 10) });
+        SFX.play('coins');
+      };
+    });
+    const f = $('auction-filter');
+    if (f) f.onchange = () => {
+      auctionFilter = f.value;
+      Net.send('auction', { op: 'list', filter: auctionFilter, page: auctionPage });
+    };
+    el.querySelectorAll('[data-a]').forEach(b => {
+      b.onclick = () => Net.send('auction', { op: 'list', filter: auctionFilter, page: auctionPage });
+    });
+  }
+
+  function onAuctionList(data) {
+    G.state.auctionItems = data.items;
+    const el = $('panel-auction');
+    if (el) {
+      const newEl = document.createElement('div');
+      newEl.className = 'panel';
+      newEl.id = 'panel-auction';
+      newEl.innerHTML = panelAuction();
+      el.replaceWith(newEl);
+      bindAuction(newEl);
+    }
+  }
+
+  function openAuctionPut(uid) {
+    const price = prompt(T('ui.price') + ':');
+    if (!price) return;
+    Net.send('auction', { op: 'put', uid, price: parseInt(price, 10) });
+  }
+
+  // ---- signin ----
+  function panelSignin() {
+    const s = G.state.self;
+    const today = new Date();
+    const ystr = `${today.getFullYear()}-${today.getMonth() + 1}-${today.getDate()}`;
+    const done = s.signin && s.signin.last === ystr;
+    return `
+      <div class="panel-title">${T('ui.signin')} <button class="x" data-close>✕</button></div>
+      <div class="signin-box">
+        <p>${T('ui.signin')}: ${done ? '✅ ' + T('msg.signed_today') : '⬜'}</p>
+        <p>${T('msg.signin_done', { day: 1, gold: 100 })}</p>
+        ${done ? '' : `<button class="btn btn-gold" data-signin>${T('ui.signin')}</button>`}
+      </div>`;
+  }
+
+  function bindSignin(el) {
+    el.querySelectorAll('[data-signin]').forEach(b => {
+      b.onclick = () => {
+        Net.send('signin', {});
+        SFX.play('coins');
+        setTimeout(() => { closePanel('signin'); }, 600);
+      };
+    });
+  }
+
+  // ---- ranking ----
+  function panelRanking() {
+    return `
+      <div class="panel-title">${T('ui.ranking')} <button class="x" data-close>✕</button></div>
+      <div class="ranking-box">${T('ui.attack_hint')}</div>`;
+  }
+
+  // ---- settings ----
+  function panelSettings() {
+    const s = G.state.self;
+    return `
+      <div class="panel-title">${T('ui.settings')} <button class="x" data-close>✕</button></div>
+      <div class="settings-box">
+        <label><input type="checkbox" id="set-autopickup" ${s.settings && s.settings.autoPickup ? 'checked' : ''} /> ${T('ui.auto_pickup')}</label>
+        <label>${T('ui.language')}:
+          <select id="set-lang">
+            <option value="zh-CN" ${I18N.lang === 'zh-CN' ? 'selected' : ''}>简体中文</option>
+            <option value="zh-TW" ${I18N.lang === 'zh-TW' ? 'selected' : ''}>繁體中文</option>
+          </select>
+        </label>
+        <label><input type="checkbox" id="set-sound" checked /> 🔊</label>
+        <button class="btn" id="set-apply">${T('ui.confirm')}</button>
+      </div>`;
+  }
+
+  function bindSettings(el) {
+    $('set-apply').onclick = async () => {
+      const auto = $('set-autopickup').checked;
+      const lang = $('set-lang').value;
+      const sound = $('set-sound').checked;
+      SFX.setEnabled(sound);
+      localStorage.setItem('lcl-sound', sound ? '1' : '0');
+      Net.send('settings', { autoPickup: auto, lang });
+      if (lang !== I18N.lang) {
+        await I18N.load(lang);
+        applyLang();
+        buildHud();
+        refreshSelf();
+      }
+      closePanel('settings');
+    };
+  }
+
+  // ---- help ----
+  function panelHelp() {
+    return `
+      <div class="panel-title">${T('ui.help')} <button class="x" data-close>✕</button></div>
+      <div class="help-box">
+        <p>WASD/方向鍵 移動 · 滑鼠左鍵點擊怪物攻擊 · 右鍵亦攻擊</p>
+        <p>F/空白鍵 攻擊或拾取 · B 背包 · C 屬性 · K 技能 · G 行會 · Y 拍賣</p>
+        <p>1-8 快捷技能 · 滾輪縮放 · ESC 關閉面板</p>
+        <p>GM指令(僅GM): /gm help</p>
+      </div>`;
+  }
+
+  // ---- NPC ----
+  function openNpc(npcId) {
+    const id = npcId.replace('npc_', '');
+    const npc = (G.state.map.npcs || []).find(n => n.id === id);
+    if (!npc) return;
+    if (npc.role === 'shop') {
+      openShop(npc.shop);
+    } else if (npc.role === 'warehouse') {
+      togglePanel('bag');
+    } else if (npc.role === 'auction') {
+      togglePanel('auction');
+      Net.send('auction', { op: 'list', filter: auctionFilter, page: 0 });
+    } else if (npc.role === 'guild') {
+      Net.send('guild', { op: 'info' });
+      togglePanel('guild');
+    } else if (npc.role === 'quest') {
+      Net.send('quest', { op: 'state' });
+    } else if (npc.role === 'teleport') {
+      showTeleportDialog();
+    } else if (npc.role === 'mine') {
+      Net.send('mine', { list: true });
+    }
+  }
+
+  function showTeleportDialog() {
+    const map = G.state.map;
+    const portals = map.portals || [];
+    let rows = portals.map(p => `<button class="btn" data-portal="${p.id}">${T(p.toMap) || p.toMap}${p.minLevel ? ' (Lv' + p.minLevel + '+)' : ''}</button>`).join('');
+    if (!rows) rows = T('msg.unknown');
+    const div = document.createElement('div');
+    div.className = 'panel';
+    div.id = 'panel-teleport';
+    div.innerHTML = `<div class="panel-title">${T('ui.teleport')} <button class="x">✕</button></div><div class="teleport-list">${rows}</div>`;
+    $('panel-layer').appendChild(div);
+    div.querySelector('.x').onclick = () => div.remove();
+    div.querySelectorAll('[data-portal]').forEach(b => {
+      b.onclick = () => {
+        Net.send('teleport', { to: b.dataset.portal });
+        div.remove();
+        SFX.play('teleport');
+      };
+    });
+  }
+
+  // ---- siege ----
+  function onSiegeStatus(data) {
+    G.state.siege = data;
+    const el = $('panel-siege');
+    if (!el) return;
+    let html = `
+      <div class="panel-title">${T('ui.siege_info')} <button class="x" data-close>✕</button></div>
+      <div class="siege-box">
+        <p>${T('ui.defender')}: ${data.defender || T('ui.no_defender')}</p>
+        <p>${data.state === 'war' ? '⚔️ ' + T('msg.siege_start', { defender: data.defender }) : ''}</p>
+        ${G.state.self && G.state.self.guildId ? `<button class="btn btn-gold" data-siege-apply>${T('ui.apply_siege')}</button>` : ''}
+      </div>`;
+    el.innerHTML = html;
+    el.querySelector('[data-close]').onclick = () => closePanel('siege');
+    const apply = el.querySelector('[data-siege-apply]');
+    if (apply) apply.onclick = () => { Net.send('siege', { op: 'apply' }); };
+  }
+
+  // ---- ore nodes ----
+  function onOres(data) {
+    G.state.oreNodes = data.nodes;
+  }
+
+  // ---- quest ----
+  function onQuestState(data) {
+    const div = document.createElement('div');
+    div.className = 'panel';
+    div.id = 'panel-quest';
+    div.innerHTML = `
+      <div class="panel-title">${T('ui.quest')} <button class="x">✕</button></div>
+      <div class="quest-box">
+        <p>${T('npc.d_quest')}</p>
+        <p>${T('ui.attack_hint')}</p>
+        <p>進度: ${data.kills}/10</p>
+      </div>`;
+    $('panel-layer').appendChild(div);
+    div.querySelector('.x').onclick = () => div.remove();
+  }
+
+  // ============ socket callbacks ============
+  function onSocketConnected() {
+    document.getElementById('conn-status').textContent = '🟢';
+  }
+  function onSocketDisconnected(msg) {
+    const el = document.getElementById('conn-status');
+    if (el) el.textContent = '🔴';
+  }
+
+  function onSnap() {
+    if (panelOpen.has('bag') || panelOpen.has('char')) {
+      // light refresh only on self events
+    }
+    drawMinimap();
+  }
+
+  function onSelf(data) {
+    G.state.self = data;
+    refreshSelf();
+    if (G.state.self.guildId && !G.state.guild) {
+      Net.send('guild', { op: 'info' });
+    }
+  }
+
+  function onMapJoin(data) {
+    G.state.map = { ...data, ground: null, objects: null };
+    // fetch map tiles
+    fetchMapTiles(data);
+  }
+
+  async function fetchMapTiles(mapInfo) {
+    try {
+      const res = await fetch(`/api/mapdata/${mapInfo.id}`);
+      const tiles = await res.json();
+      G.state.map.ground = new Uint16Array(tiles.ground);
+      G.state.map.objects = new Uint16Array(tiles.objects);
+      G.state.map.blocked = new Uint8Array(tiles.blocked);
+      G.state.map.npcs = tiles.npcs;
+      G.state.map.portals = tiles.portals;
+    } catch (e) {
+      console.warn('map tiles fetch failed', e);
+    }
+  }
+
+  function onChat(msg) {
+    const box = $('chat-box');
+    if (!box) return;
+    const div = document.createElement('div');
+    div.className = 'chat-line';
+    let chTag = '';
+    if (msg.ch === 'guild') chTag = '<span class="ch-tag guild">行</span>';
+    else if (msg.ch === 'private') chTag = '<span class="ch-tag private">私</span>';
+    const clsColor = ['#ff8f8f', '#8fb4ff', '#8fff9a'][(msg.cls || 1) - 1] || '#fff';
+    div.innerHTML = `${chTag}<span class="chat-name" style="color:${clsColor}">${escapeHtml(msg.name)}</span>: <span class="chat-text">${escapeHtml(msg.text)}</span>`;
+    box.appendChild(div);
+    while (box.children.length > 60) box.removeChild(box.firstChild);
+    box.scrollTop = box.scrollHeight;
+  }
+
+  function onSys(key, params) {
+    const box = $('sys-msg');
+    if (!box) return;
+    // 翻譯參數中的 i18n key
+    const p2 = {};
+    if (params) {
+      for (const [k, v] of Object.entries(params)) {
+        if (typeof v === 'string' && /^(item\.|mon\.|skill\.|map\.|npc\.|class\.)/.test(v)) {
+          p2[k] = T(v) || v;
+        } else if (k === 'mode' && typeof v === 'string') {
+          p2[k] = T('ui.mode_' + v) || v;
+        } else {
+          p2[k] = v;
+        }
+      }
+    }
+    const text = T(key, p2);
+    const div = document.createElement('div');
+    div.className = 'sys-line';
+    div.textContent = text;
+    box.appendChild(div);
+    while (box.children.length > 4) box.removeChild(box.firstChild);
+    setTimeout(() => { if (div.parentNode) div.remove(); }, 6000);
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  // init
+  function init() {
+    initLogin();
+    // restore session
+    const token = localStorage.getItem('lcl-token');
+    if (token) {
+      G.state.token = token;
+      Net.api('GET', '/me').then(() => loadCharSelect()).catch(() => {});
+    }
+  }
+
+  function persistToken() {
+    localStorage.setItem('lcl-token', G.state.token || '');
+  }
+
+  return {
+    init, showScreen, loadCharSelect, enterGame, refreshSelf,
+    onSocketConnected, onSocketDisconnected, onSnap, onSelf, onMapJoin,
+    onChat, onSys, openNpc, onShopList, onAuctionList, onGuildInfo,
+    onGuildInvite, onSiegeStatus, onOres, onQuestState,
+    togglePanel, closePanels, sendChat, persistToken,
+  };
+})();
+
+export default UI;

@@ -25,7 +25,7 @@ export function gmCommand(world: World, p: Player, raw: string): void {
     }
     case 'gold': {
       const n = parseInt(args[0] || '0', 10);
-      if (n) { p.addGold(n); p.markDirty(); world.notify(p, 'msg.gm_gold', { n }); }
+      if (n) { p.addGold(n); p.markDirty(); world.pushSelf(p); world.notify(p, 'msg.gm_gold', { n }); }
       break;
     }
     case 'give': {
@@ -35,6 +35,7 @@ export function gmCommand(world: World, p: Player, raw: string): void {
         const item = makeItemInst(defId, 4, n);
         p.addItem(world, item);
         p.markDirty();
+        world.pushSelf(p);
         world.notify(p, 'msg.gm_give', { item: defId, n });
       } else {
         world.notify(p, 'msg.gm_bad_item');
@@ -57,6 +58,7 @@ export function gmCommand(world: World, p: Player, raw: string): void {
       p.hp = p.stats.maxHp;
       p.mp = p.stats.maxMp;
       p.markDirty();
+      world.pushSelf(p);
       world.notify(p, 'msg.gm_level', { lv: p.level });
       break;
     }

@@ -23,20 +23,22 @@ const T = (c: number, r: number, blocked = false): TileDef => ({ sheet: 'town', 
 const grass: ThemeTiles = {
   defaultGround: 0,
   tiles: [
-    // 0..9 草地變體
-    R(6, 1), R(4, 1), R(5, 1), R(3, 1), R(2, 0), R(5, 0), R(4, 0), R(5, 2), R(6, 2), R(3, 0),
-    // 10..15 水
+    // 0..4 綠草地變體
+    R(3, 0), R(2, 0), R(4, 0), R(5, 0), R(5, 1),
+    // 5..7 黃土變體(低頻點綴)
+    R(6, 1), R(7, 1), R(6, 2),
+    // 8..13 水
     R(0, 0, true), R(1, 0, true), R(0, 3, true), R(1, 3, true), R(0, 1, true), R(1, 1, true),
-    // 16..25 泥土路
+    // 14..23 泥土路
     R(5, 9), R(6, 9), R(7, 9), R(8, 9), R(9, 9), R(5, 10), R(6, 10), R(7, 10), R(8, 10), R(9, 10),
-    // 26..27 花
+    // 24..25 花
     R(0, 9), R(1, 9),
-    // 28..39 樹(阻擋)
+    // 26..37 樹(阻擋)
     R(16, 24, true), R(18, 10, true), R(27, 11, true), R(16, 7, true), R(17, 8, true), R(23, 14, true),
     R(33, 15, true), R(16, 25, true), R(23, 10, true), R(32, 10, true), R(24, 11, true), R(22, 9, true),
-    // 40..44 灌木(阻擋)
+    // 38..42 灌木(阻擋)
     R(19, 9, true), R(20, 9, true), R(21, 9, true), R(14, 9, true), R(15, 9, true),
-    // 45..49 岩石(阻擋)
+    // 43..47 岩石(阻擋)
     R(33, 15, true), R(32, 15, true), R(34, 15, true), R(31, 15, true), R(15, 8, true),
   ],
 };
@@ -45,16 +47,16 @@ const grass: ThemeTiles = {
 const town: ThemeTiles = {
   defaultGround: 0,
   tiles: [
-    ...grass.tiles.slice(0, 50),
-    // 50..54 屋頂(roguelike, tmx-verified)
+    ...grass.tiles,
+    // 48..52 屋頂(roguelike, tmx-verified)
     R(41, 21, true), R(42, 21, true), R(43, 22, true), R(43, 23, true), R(44, 23, true),
-    // 55..58 木屋頂 (rpgpack)
+    // 53..56 木屋頂 (rpgpack)
     RP(0, 34, true), RP(1, 34, true), RP(4, 36, true), RP(5, 36, true),
-    // 59..61 石屋頂 (rpgpack)
+    // 57..59 石屋頂 (rpgpack)
     RP(40, 34, true), RP(41, 34, true), RP(42, 34, true),
-    // 62..64 門
+    // 60..62 門
     RP(34, 34, true), RP(37, 34, true), RP(48, 34, true),
-    // 65..67 石地(廣場)
+    // 63..65 石地(廣場)
     R(7, 2), R(8, 2), R(7, 2),
   ],
 };
@@ -100,11 +102,14 @@ const temple: ThemeTiles = {
 const castle: ThemeTiles = {
   defaultGround: 0,
   tiles: [
-    ...grass.tiles.slice(0, 28),
-    R(7, 2), R(8, 2),                          // 28..29 石地
-    R(2, 46, true), R(3, 47, true), R(2, 44, true), R(2, 47, true), // 30..33 石牆
-    R(3, 22, true), R(3, 23, true), R(3, 48, true),                  // 34..36 牆
-    R(29, 0, true), R(28, 0, true), R(31, 0, true),                  // 37..39 雕像/物(阻擋)
+    // 0..1 石地
+    R(7, 2), R(8, 2),
+    // 2..5 石牆
+    R(2, 46, true), R(3, 47, true), R(2, 44, true), R(2, 47, true),
+    // 6..8 牆
+    R(3, 22, true), R(3, 23, true), R(3, 48, true),
+    // 9..11 雕像/物(阻擋)
+    R(29, 0, true), R(28, 0, true), R(31, 0, true),
   ],
 };
 

@@ -84,7 +84,7 @@ export class Player extends Entity {
   hp: number;
   mp: number;
   stats: PlayerStats;
-  bag: ItemInst[] = [];
+  bag: ItemInst[] = new Array(40).fill(null);
   equip: Partial<Record<string, ItemInst>> = {};
   warehouse: ItemInst[] = [];
   skills: Record<string, { level: number; exp: number }> = {};
@@ -185,6 +185,7 @@ export class Player extends Entity {
     }
     // item weight
     for (const item of this.bag) {
+      if (!item) continue;
       const def = getItem(item.def);
       if (def && def.dur > 0) s.weight += 2 * item.n;
     }
@@ -207,6 +208,8 @@ export class Player extends Entity {
       this.recomputeStats();
       world.onLevelUp(this);
     }
+    this.markDirty();
+    world.pushSelf(this);
   }
 
   addGold(n: number) {
@@ -220,7 +223,7 @@ export class Player extends Entity {
   }
 
   findBagItem(uid: string): ItemInst | undefined {
-    return this.bag.find(i => i.uid === uid);
+    return this.bag.find(i => i && i.uid === uid);
   }
 
   addItem(world: World, item: ItemInst): boolean {
@@ -278,6 +281,8 @@ export class Player extends Entity {
 
   fromCharData(data: Partial<CharData>) {
     this.bag = data.bag || [];
+    while (this.bag.length < 40) this.bag.push(null as unknown as ItemInst);
+    this.bag = this.bag.slice(0, 40);
     this.equip = data.equip || {};
     this.warehouse = data.warehouse || [];
     this.skills = data.skills || {};

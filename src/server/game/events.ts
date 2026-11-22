@@ -46,6 +46,7 @@ export function dailySignin(world: World, p: Player): void {
     if (p.addItem(world, item)) itemName = reward.item;
   }
   p.markDirty();
+  world.pushSelf(p);
   world.notify(p, 'msg.signin_done', { day, gold: reward.gold, item: itemName });
   world.sfx(p, 'coins');
   statBump('signins');

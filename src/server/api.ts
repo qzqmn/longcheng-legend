@@ -17,6 +17,23 @@ export function createApi(world: World): express.Router {
     res.json({ ok: true, online: world.onlineCount(), monsters: world.monsters.size, time: now() });
   });
 
+  // 地圖靜態數據(磁磚/NPC/傳送點)
+  api.get('/mapdata/:id', (req, res) => {
+    const map = world.maps.get(String(req.params.id));
+    if (!map) return res.status(404).json({ error: 'not_found' });
+    return res.json({
+      id: map.id,
+      w: map.w,
+      h: map.h,
+      theme: map.theme,
+      ground: Array.from(map.ground),
+      objects: Array.from(map.objects),
+      blocked: Array.from(map.blocked),
+      npcs: map.npcs.map(n => ({ id: n.id, name: n.name, role: n.role, x: n.x, y: n.y, sprite: n.sprite, shop: n.shop, dialog: n.dialog })),
+      portals: map.portals.map(p => ({ id: p.id, fromX: p.fromX, fromY: p.fromY, toMap: p.toMap, minLevel: p.minLevel, cost: p.cost })),
+    });
+  });
+
   // 註冊
   api.post('/register', (req, res) => {
     const ip = req.ip || 'unknown';
