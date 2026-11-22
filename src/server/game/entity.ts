@@ -377,9 +377,10 @@ export class Monster extends Entity {
     this.hp = this.def.hp;
     this.homeX = x;
     this.homeY = y;
-    const sm = MONSTER_SPRITES[defId] || { sprite: 'mon_slime_green', tint: '', scale: 1 };
+    const sm = MONSTER_SPRITES[defId] || { sprite: 'gen_slime', tint: '', scale: 1 };
     this.sprite = sm.sprite;
-    this.w = this.def.w * sm.scale;
+    const baseW = sm.sprite.startsWith('gen_') ? 48 : this.def.w;
+    this.w = baseW * sm.scale;
     this.h = this.def.h * sm.scale;
     this.tint = sm.tint;
     this.level = this.def.level;

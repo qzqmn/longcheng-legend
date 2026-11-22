@@ -194,6 +194,7 @@ const THEMES = {
       RP(40, 34, true), RP(41, 34, true), RP(42, 34, true),
       RP(34, 34, true), RP(37, 34, true), RP(48, 34, true),
       R(7, 2), R(8, 2), R(7, 2),
+      R(2, 46, true), R(3, 47, true), R(2, 44, true), R(3, 22, true), R(3, 48, true),
     ],
   },
   cave: {

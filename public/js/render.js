@@ -3,6 +3,7 @@
 import ATLAS from './atlas.js?v=1';
 import G from './game.js?v=1';
 import I18N from './i18n.js?v=1';
+import GEN from './genchars.js?v=1';
 
 const RENDER = (() => {
   const canvas = document.getElementById('game-canvas');
@@ -305,9 +306,13 @@ const RENDER = (() => {
         drawGroundItem(d.e, d.t);
       } else {
         const e = d.e;
-        const isChar = typeof e.sprite === 'string' && e.sprite.startsWith('char_');
-        if (isChar) {
-          const attackUntil = G.state.attackAnims.get(e.id) || 0;
+        const attackUntil = G.state.attackAnims.get(e.id) || 0;
+        const isGen = typeof e.sprite === 'string' && e.sprite.startsWith('gen_');
+        const isChar = !isGen && typeof e.sprite === 'string' && e.sprite.startsWith('char_');
+        if (isGen) {
+          const scale = (e.w || 48) / 48;
+          drawGenChar(e.sprite, e.x, e.y, e.dir || 2, e.moving || false, d.t, attackUntil, scale);
+        } else if (isChar) {
           const scale = (e.w || 16) / 16;
           drawLpcChar(e.sprite, e.x, e.y, e.dir || 2, e.moving || false, d.t, attackUntil, scale);
         } else {
@@ -321,8 +326,39 @@ const RENDER = (() => {
     }
   }
 
+  // 程序化傳奇風角色:48x64,四方向×4幀
+  function drawGenChar(spriteId, x, y, dir, moving, t, attackUntil, scale) {
+    const sheet = GEN.get(spriteId);
+    if (!sheet) return;
+    const pos = worldToScreen(x, y);
+    const fw = GEN.FW, fh = GEN.FH;
+    // 8向 → 4向行(上/左/下/右)
+    const dirRow = dir >= 0 && dir < 2 ? 0 : dir >= 2 && dir < 4 ? 3 : dir >= 4 && dir < 6 ? 2 : 1;
+    let frameIdx = 0;
+    if (moving) frameIdx = Math.floor(t / 130) % GEN.FRAMES;
+    // 攻擊:前衝偏移
+    let lunge = 0;
+    if (attackUntil && t < attackUntil) {
+      const k = 1 - (attackUntil - t) / 450;
+      lunge = Math.sin(k * Math.PI) * 5 * zoom;
+    }
+    const dw = Math.round(fw * scale);
+    const dh = Math.round(fh * scale);
+    const dirV = [[0, -1], [-1, 0], [0, 1], [1, 0]][dirRow];
+    const dx = Math.round(pos.x - dw / 2 + dirV[0] * lunge);
+    const dy = Math.round(pos.y - dh * 0.82 + dirV[1] * lunge);
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(sheet, frameIdx * fw, dirRow * fh, fw, fh, dx, dy, dw, dh);
+    ctx.restore();
+  }
+
   // 實體屏幕尺寸(格)
   function entitySize(e) {
+    if (typeof e.sprite === 'string' && e.sprite.startsWith('gen_')) {
+      const scale = (e.w || 48) / 48;
+      return { wT: (GEN.FW / TILEPX()) * scale, hT: (GEN.FH / TILEPX()) * scale, isChar: true };
+    }
     if (typeof e.sprite === 'string' && e.sprite.startsWith('char_')) {
       const scale = (e.w || 16) / 16;
       return { wT: (64 / TILEPX()) * scale, hT: (64 / TILEPX()) * scale, isChar: true };

@@ -20,6 +20,7 @@
   <div id="root"></div>
   <script type="module">
     import ATLAS from '/js/atlas.js?v=1';
+    import GEN from '/js/genchars.js?v=1';
     const root = document.getElementById('root');
     const SHEETS = ATLAS.SHEETS;
     const imgs = {};
@@ -43,14 +44,24 @@
       return c;
     }
 
-    const groups = { characters: [], monsters: [], items: [], props: [], lpc: [] };
+    const groups = { gen: [], characters: [], monsters: [], items: [], props: [], lpc: [] };
     for (const [id, def] of Object.entries(ATLAS.SPRITES)) {
       if (id.startsWith('hero_') || id === 'maiden') groups.characters.push([id, def]);
       else if (id.startsWith('mon_')) groups.monsters.push([id, def]);
       else if (id.startsWith('item_')) groups.items.push([id, def]);
       else groups.props.push([id, def]);
     }
-    const titles = { characters: '16px 角色', monsters: '16px 怪物', items: '道具', props: '物件', lpc: 'LPC 紙娃娃角色(四方向動畫)' };
+    const titles = { gen: '程序化傳奇風角色(四方向×4幀)', characters: '16px 角色', monsters: '16px 怪物', items: '道具', props: '物件', lpc: 'LPC 紙娃娃角色' };
+    // 程序化角色
+    groups.gen = [
+      'gen_warrior', 'gen_wizard', 'gen_taoist', 'gen_orc', 'gen_orc_archer', 'gen_orc_shaman', 'gen_skeleton',
+      'gen_zombie', 'gen_zombie_warrior', 'gen_wraith', 'gen_dark_warrior', 'gen_temple_guard', 'gen_pontiff',
+      'gen_corrupted_orc', 'gen_fire_demon', 'gen_ice_witch', 'gen_dragon_guard', 'gen_castle_guard',
+      'gen_siege_beast', 'gen_tomb_overlord', 'gen_blood_moon', 'gen_dragon_boss', 'gen_summon_skeleton',
+      'gen_summon_beast', 'gen_merchant', 'gen_elder', 'gen_smith', 'gen_miner', 'gen_keeper', 'gen_guard',
+      'gen_maiden', 'gen_chicken', 'gen_deer', 'gen_scarecrow', 'gen_cat', 'gen_wolf', 'gen_boar', 'gen_bat',
+      'gen_spider', 'gen_worm', 'gen_ghost', 'gen_slime', 'gen_golem', 'gen_moth', 'gen_ant',
+    ].map(id => [id, { gen: true }]);
     // LPC 角色區
     for (const [id, def] of Object.entries(ATLAS.CHARACTERS)) {
       groups.lpc.push([id, { sheet: 'lpc-char', layers: def.layers }]);
@@ -64,8 +75,30 @@
       for (const [id, def] of list) {
         const div = document.createElement('div');
         div.className = 'item';
-        if (def.sheet === 'lpc-char') {
-          div.appendChild(renderLpcChar(def.layers));
+        if (def.gen) {
+          const sheet = GEN.get(id);
+          if (sheet) {
+            // 顯示 4 方向 × 4 幀
+            const view = document.createElement('canvas');
+            view.width = GEN.FW * GEN.FRAMES;
+            view.height = GEN.FH * GEN.DIRS;
+            const vx = view.getContext('2d');
+            vx.imageSmoothingEnabled = false;
+            vx.drawImage(sheet, 0, 0);
+            vx.strokeStyle = 'rgba(255,255,255,0.3)';
+            for (let d = 0; d < GEN.DIRS; d++) {
+              for (let f = 0; f < GEN.FRAMES; f++) {
+                vx.strokeRect(f * GEN.FW, d * GEN.FH, GEN.FW, GEN.FH);
+              }
+            }
+            div.appendChild(view);
+          }
+          const label = document.createElement('div');
+          label.className = 'label';
+          label.textContent = id;
+          div.appendChild(label);
+        } else if (def.sheet === 'lpc-char') {
+          div.appendChild(await renderLpcChar(def.layers));
           const label = document.createElement('div');
           label.className = 'label';
           label.textContent = id;

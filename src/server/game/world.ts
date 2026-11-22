@@ -611,7 +611,7 @@ export class World {
     p.attackMode = row.attackMode;
     p.guildId = row.guild_id;
     p.guildRank = row.guild_rank;
-    p.sprite = ['char_warrior', 'char_wizard', 'char_taoist'][row.class_id - 1] || 'char_warrior';
+    p.sprite = ['gen_warrior', 'gen_wizard', 'gen_taoist'][row.class_id - 1] || 'gen_warrior';
     try {
       p.fromCharData(JSON.parse(row.data || '{}'));
     } catch {

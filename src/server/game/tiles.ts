@@ -58,6 +58,8 @@ const town: ThemeTiles = {
     RP(34, 34, true), RP(37, 34, true), RP(48, 34, true),
     // 63..65 石地(廣場)
     R(7, 2), R(8, 2), R(7, 2),
+    // 66..70 城牆(石牆)
+    R(2, 46, true), R(3, 47, true), R(2, 44, true), R(3, 22, true), R(3, 48, true),
   ],
 };
 
