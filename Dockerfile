@@ -13,6 +13,7 @@ RUN npm prune --omit=dev
 # ---------- runtime stage ----------
 FROM node:24-slim
 ENV NODE_ENV=production
+ENV DATA_DIR=/data
 WORKDIR /app
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist

@@ -11,6 +11,7 @@ docker run -d --name longcheng-legend --restart unless-stopped \
   -p 3000:3000 \
   -e JWT_SECRET="$(openssl rand -hex 32)" \
   -e SITE_URL="http://<VPS-IP>:3000" \
+  -e DATA_DIR=/data \
   -v longcheng-data:/data \
   ghcr.io/qzqmn/longcheng-legend:latest
 ```
