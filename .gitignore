@@ -4,7 +4,7 @@ dist/
 npm-debug.log*
 
 # ---- Runtime data ----
-data/
+/data/
 *.db
 *.db-wal
 *.db-shm
