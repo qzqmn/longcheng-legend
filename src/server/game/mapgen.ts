@@ -178,70 +178,131 @@ export class GameMap {
         break;
       }
       case 'town': {
-        groundTile(t.defaultGround);
-        for (let i = 0; i < this.w * this.h; i++) {
-          if (rng() < 0.06) this.ground[i] = 1 + Math.floor(rng() * 4);
+        // 城內以夯土/碎石為主,草地以不規則區塊點綴,避免棋盤格
+        groundTile(5 + Math.floor(rng() * 3));
+        for (let k = 0; k < 34; k++) {
+          const gx = randIntRng(rng, 6, this.w - 7);
+          const gy = randIntRng(rng, 6, this.h - 7);
+          const rad = 1.5 + rng() * 3.5;
+          const gt = 1 + Math.floor(rng() * 4);
+          for (let y = Math.floor(gy - rad); y <= Math.ceil(gy + rad); y++) {
+            for (let x = Math.floor(gx - rad); x <= Math.ceil(gx + rad); x++) {
+              if (!this.inBounds(x, y)) continue;
+              const dx = x - gx, dy = y - gy;
+              if (dx * dx + dy * dy > rad * rad * (0.7 + rng() * 0.5)) continue;
+              this.ground[this.idx(x, y)] = gt;
+            }
+          }
         }
-        // 城牆(石牆環,2 格厚)
+        // 城牆(2 格厚石牆)
         const m = 5;
         const wallTile = 66 + Math.floor(rng() * 5);
         this.fill(m, m, this.w - 1 - m, m, wallTile, 'objects', true);
-        this.fill(m, m, this.w - 1 - m, m + 1, wallTile, 'objects', true);
-        this.fill(m, this.h - 1 - m, this.w - 1 - m, this.h - 1 - m, wallTile, 'objects', true);
+        this.fill(m, m + 1, this.w - 1 - m, m + 1, wallTile, 'objects', true);
         this.fill(m, this.h - 2 - m, this.w - 1 - m, this.h - 2 - m, wallTile, 'objects', true);
+        this.fill(m, this.h - 1 - m, this.w - 1 - m, this.h - 1 - m, wallTile, 'objects', true);
         this.fill(m, m, m, this.h - 1 - m, wallTile, 'objects', true);
         this.fill(m + 1, m, m + 1, this.h - 1 - m, wallTile, 'objects', true);
-        this.fill(this.w - 1 - m, m, this.w - 1 - m, this.h - 1 - m, wallTile, 'objects', true);
         this.fill(this.w - 2 - m, m, this.w - 2 - m, this.h - 1 - m, wallTile, 'objects', true);
-        // 城門(南牆中央開 4 格口)
-        const gateX = Math.floor(this.w / 2);
-        for (let gx = gateX - 2; gx <= gateX + 1; gx++) {
-          for (let gy = this.h - 1 - m; gy <= this.h - 2 - m; gy++) {
-            const i = this.idx(gx, gy);
-            this.objects[i] = 0;
-            this.blocked[i] = 0;
-          }
-          this.ground[this.idx(gx, this.h - 1 - m)] = 63;
-          this.ground[this.idx(gx, this.h - 2 - m)] = 63;
-        }
-        // 城內石地
-        this.fill(m + 3, m + 3, this.w - 4 - m, this.h - 4 - m, 63, 'ground');
-        // 城內道路(十字)
-        const cy = Math.floor(this.h / 2);
+        this.fill(this.w - 1 - m, m, this.w - 1 - m, this.h - 1 - m, wallTile, 'objects', true);
+
         const cx = Math.floor(this.w / 2);
-        for (let y = m + 3; y < this.h - 3 - m; y++) {
-          this.ground[this.idx(cx - 1, y)] = 64;
-          this.ground[this.idx(cx, y)] = 64;
-        }
-        for (let x = m + 3; x < this.w - 3 - m; x++) {
-          this.ground[this.idx(x, cy - 1)] = 64;
-          this.ground[this.idx(x, cy)] = 64;
-        }
+        const cy = Math.floor(this.h / 2);
+        const road = () => 14 + Math.floor(rng() * 10);
+        const pave = (x0: number, y0: number, x1: number, y1: number) => {
+          for (let y = y0; y <= y1; y++) {
+            for (let x = x0; x <= x1; x++) {
+              if (!this.inBounds(x, y)) continue;
+              const i = this.idx(x, y);
+              this.objects[i] = 0;
+              this.blocked[i] = 0;
+              this.ground[i] = road();
+            }
+          }
+        };
+
+        // 南門、東門、西門各開 4 格
+        pave(cx - 2, this.h - 2 - m, cx + 1, this.h - 1 - m);
+        pave(this.w - 2 - m, cy - 2, this.w - 1 - m, cy + 1);
+        pave(m, cy - 2, m + 1, cy + 1);
         // 城門外官道
-        for (let y = this.h - 1 - m; y < this.h; y++) {
-          this.ground[this.idx(gateX, y)] = 14 + Math.floor(rng() * 10);
+        pave(cx - 2, this.h - m, cx + 1, this.h - 1);
+        pave(this.w - m, cy - 2, this.w - 1, cy + 1);
+        pave(0, cy - 2, m - 1, cy + 1);
+
+        // 城內十字大道(4 格寬)
+        for (let y = m + 2; y <= this.h - 1 - m; y++) {
+          for (let x = cx - 2; x <= cx + 1; x++) {
+            const i = this.idx(x, y);
+            if (!this.objects[i]) this.ground[i] = road();
+          }
         }
-        // 中央廣場
-        this.fill(cx - 8, cy - 6, cx + 8, cy + 6, 63, 'ground');
-        // 建築物(城內排布,避開道路/廣場)
-        const buildingCount = 16;
-        for (let b = 0; b < buildingCount; b++) {
-          const bw = 3 + Math.floor(rng() * 2), bh = 3 + Math.floor(rng() * 2);
-          const bx = m + 4 + Math.floor(rng() * (this.w - 2 * m - bw - 8));
-          const by = m + 4 + Math.floor(rng() * (this.h - 2 * m - bh - 8));
-          // 避開廣場與道路
-          if (bx < cx + 10 && bx + bw > cx - 10 && by < cy + 8 && by + bh > cy - 8) continue;
-          if (Math.abs(bx - cx) < 4 || Math.abs(by - cy) < 4) continue;
-          const roofStyle = Math.floor(rng() * 3);
-          const baseTile = roofStyle === 0 ? 48 + Math.floor(rng() * 5) : roofStyle === 1 ? 53 + Math.floor(rng() * 4) : 57 + Math.floor(rng() * 3);
+        for (let x = m + 2; x <= this.w - 1 - m; x++) {
+          for (let y = cy - 2; y <= cy + 1; y++) {
+            const i = this.idx(x, y);
+            if (!this.objects[i]) this.ground[i] = road();
+          }
+        }
+
+        // 中央菱形廣場(石地)
+        for (let y = cy - 8; y <= cy + 8; y++) {
+          for (let x = cx - 10; x <= cx + 10; x++) {
+            if (!this.inBounds(x, y)) continue;
+            const d = Math.abs(x - cx) / 10 + Math.abs(y - cy) / 8;
+            if (d <= 1.02) this.ground[this.idx(x, y)] = 63 + Math.floor(rng() * 3);
+          }
+        }
+        // 廣場中央守護石像(阻擋)
+        this.setObject(cx, cy, 74, true);
+
+        // 城內建築:沿大道與廣場排列的街區
+        const blocks: [number, number, number, number][] = [
+          [8, 8, 7, 5], [18, 8, 7, 5], [28, 8, 8, 6],
+          [8, 16, 8, 6], [19, 16, 7, 6], [29, 16, 7, 6],
+          [8, 25, 7, 7], [17, 25, 7, 6], [26, 25, 9, 7],
+          [44, 8, 8, 5], [54, 8, 7, 6], [63, 8, 9, 5],
+          [44, 16, 8, 6], [54, 16, 9, 6], [65, 16, 6, 6],
+          [44, 25, 8, 7], [54, 25, 7, 6], [63, 25, 8, 7],
+          [8, 43, 7, 6], [17, 43, 7, 6], [26, 49, 8, 6],
+          [8, 51, 8, 7], [17, 50, 7, 6], [8, 60, 7, 7],
+          [17, 59, 8, 6], [27, 58, 7, 7],
+          [54, 43, 7, 7], [63, 43, 8, 6], [44, 49, 8, 6],
+          [54, 51, 7, 7], [63, 51, 8, 6], [44, 57, 7, 7],
+          [54, 61, 7, 6], [63, 60, 8, 7], [44, 65, 5, 3],
+        ];
+        for (const [bx, by, bw, bh] of blocks) {
+          const style = Math.floor(rng() * 3);
+          const baseTile = style === 0 ? 48 + Math.floor(rng() * 5)
+            : style === 1 ? 53 + Math.floor(rng() * 4)
+              : 57 + Math.floor(rng() * 3);
           this.fill(bx, by, bx + bw - 1, by + bh - 1, baseTile, 'objects', true);
         }
-        // 城內綠化
-        for (let d = 0; d < 20; d++) {
-          const x = randIntRng(rng, m + 3, this.w - 4 - m), y = randIntRng(rng, m + 3, this.h - 4 - m);
-          if (!this.blocked[this.idx(x, y)] && Math.abs(x - cx) > 4 && Math.abs(y - cy) > 4) {
-            this.setObject(x, y, 38 + Math.floor(rng() * 5), true);
-          }
+
+        // 街燈(廣場四角 + 大道兩側,不阻擋)
+        const lamps: [number, number][] = [
+          [cx - 7, cy - 5], [cx + 7, cy - 5], [cx - 7, cy + 5], [cx + 7, cy + 5],
+          [cx - 3, cy - 13], [cx + 2, cy - 13], [cx - 3, cy + 13], [cx + 2, cy + 13],
+          [cx - 13, cy - 3], [cx - 13, cy + 2], [cx + 13, cy - 3], [cx + 13, cy + 2],
+          [cx - 3, this.h - 3 - m], [cx + 2, this.h - 3 - m],
+        ];
+        for (let li = 0; li < lamps.length; li++) {
+          const [lx, ly] = lamps[li];
+          if (!this.inBounds(lx, ly) || this.blocked[this.idx(lx, ly)]) continue;
+          this.objects[this.idx(lx, ly)] = 71 + (li % 3);
+        }
+
+        // 樹叢/灌木點綴空地和牆邊
+        for (let t = 0; t < 70; t++) {
+          const x = randIntRng(rng, m + 3, this.w - 4 - m);
+          const y = randIntRng(rng, m + 3, this.h - 4 - m);
+          if (this.blocked[this.idx(x, y)]) continue;
+          if (Math.abs(x - cx) < 12 && Math.abs(y - cy) < 10) continue;
+          if (x >= cx - 4 && x <= cx + 3) continue;
+          if (y >= cy - 4 && y <= cy + 3) continue;
+          const r = rng();
+          if (r < 0.34) this.setObject(x, y, 26 + Math.floor(rng() * 12), true);
+          else if (r < 0.6) this.setObject(x, y, 38 + Math.floor(rng() * 5), true);
+          else if (r < 0.7) this.setObject(x, y, 43 + Math.floor(rng() * 5), true);
         }
         break;
       }

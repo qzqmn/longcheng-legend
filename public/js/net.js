@@ -1,8 +1,8 @@
 // Socket.IO client wrapper
-import G from './game.js?v=1';
-import I18N from './i18n.js?v=1';
-import SFX from './audio.js?v=1';
-import RENDER from './render.js?v=1';
+import G from './game.js?v=3';
+import I18N from './i18n.js?v=3';
+import SFX from './audio.js?v=3';
+import RENDER from './render.js?v=3';
 
 const Net = (() => {
   let socket = null;
@@ -154,6 +154,6 @@ const Net = (() => {
   };
 })();
 
-import UI from './ui.js?v=1';
+import UI from './ui.js?v=3';
 
 export default Net;

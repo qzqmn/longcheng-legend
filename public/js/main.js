@@ -1,13 +1,15 @@
 // Bootstrap
-import I18N from './i18n.js?v=1';
-import UI from './ui.js?v=1';
-import RENDER from './render.js?v=1';
-import INPUT from './input.js?v=1';
-import SFX from './audio.js?v=1';
-import Net from './net.js?v=1';
-import G from './game.js?v=1';
+import I18N from './i18n.js?v=3';
+import UI from './ui.js?v=3';
+import RENDER from './render.js?v=3';
+import INPUT from './input.js?v=3';
+import SFX from './audio.js?v=3';
+import Net from './net.js?v=3';
+import G from './game.js?v=3';
 
 async function boot() {
+  // 除錯/測試用途:僅暴露唯讀狀態指標,不影響遊戲流程
+  window.__lcl = { G, RENDER, UI, Net };
   const lang = I18N.detectLang();
   await I18N.load(lang);
   const sound = localStorage.getItem('lcl-sound') !== '0';

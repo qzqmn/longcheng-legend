@@ -1,9 +1,9 @@
 // UI: screens, HUD, panels
-import G from './game.js?v=1';
-import I18N from './i18n.js?v=1';
-import Net from './net.js?v=1';
-import SFX from './audio.js?v=1';
-import ATLAS from './atlas.js?v=1';
+import G from './game.js?v=3';
+import I18N from './i18n.js?v=3';
+import Net from './net.js?v=3';
+import SFX from './audio.js?v=3';
+import ATLAS from './atlas.js?v=3';
 
 const T = (k, p) => I18N.t(k, p);
 const $ = id => document.getElementById(id);
@@ -165,71 +165,85 @@ const UI = (() => {
     $('hud').innerHTML = `
       <div id="hud-top">
         <div class="hud-left">
-          <div class="orbs">
-            <div class="orb hp-orb"><div class="orb-fill" id="orb-hp"></div><span class="orb-text" id="orb-hp-text"></span></div>
-            <div class="orb mp-orb"><div class="orb-fill" id="orb-mp"></div><span class="orb-text" id="orb-mp-text"></span></div>
-          </div>
           <div class="hud-avatar" id="hud-avatar"></div>
           <div id="hud-info">
-            <div class="hud-line1"><span id="hud-name"></span> <span id="hud-class"></span> <span id="hud-level" class="badge-lv"></span></div>
+            <div class="hud-line1"><span id="hud-name"></span><span id="hud-level" class="badge-lv"></span><span id="hud-class"></span></div>
             <div class="hud-bars">
               <div class="bar hp"><div id="hud-hp-fill" class="fill"></div><span id="hud-hp-text"></span></div>
               <div class="bar mp"><div id="hud-mp-fill" class="fill"></div><span id="hud-mp-text"></span></div>
               <div class="bar exp"><div id="hud-exp-fill" class="fill"></div><span id="hud-exp-text"></span></div>
             </div>
             <div class="hud-line2">
-              <span id="hud-gold" class="hud-gold">💰 0</span>
               <span id="hud-mapname" class="hud-mapname"></span>
+              <span id="hud-gold" class="hud-gold">💰 0</span>
             </div>
           </div>
         </div>
         <div class="hud-right">
-          <div id="mode-select">
-            <select id="mode-sel">
-              <option value="0">${T('ui.mode_peace')}</option>
-              <option value="1">${T('ui.mode_all')}</option>
-              <option value="2">${T('ui.mode_guild')}</option>
-              <option value="3">${T('ui.mode_justice')}</option>
-            </select>
-          </div>
           <div id="minimap-wrap"><canvas id="minimap-canvas" width="160" height="160"></canvas></div>
+          <div class="hud-right-row">
+            <div id="mode-select">
+              <span class="mode-cap">PK</span>
+              <select id="mode-sel">
+                <option value="0">${T('ui.mode_peace')}</option>
+                <option value="1">${T('ui.mode_all')}</option>
+                <option value="2">${T('ui.mode_guild')}</option>
+                <option value="3">${T('ui.mode_justice')}</option>
+              </select>
+            </div>
+          </div>
         </div>
+      </div>
+      <div id="target-bar" style="display:none">
+        <div class="tb-name" id="target-name"></div>
+        <div class="tb-hp"><div id="target-hp-fill"></div></div>
+        <span class="tb-num" id="target-hp-text"></span>
       </div>
       <div id="sys-msg"></div>
       <div id="announce-bar"></div>
-      <div id="chat-box"></div>
-      <div id="chat-panel">
-        <div id="chat-channels">
-          <button data-ch="world">${T('ui.ch_world')}</button>
-          <button data-ch="guild">${T('ui.ch_guild')}</button>
-          <button data-ch="private">${T('ui.ch_private')}</button>
+      <div id="bottom-ui">
+        <div class="bu-rail"></div>
+        <div class="bu-left">
+          <div class="orb-wrap">
+            <div class="orb hp-orb"><div class="orb-liquid" id="orb-hp"></div><div class="orb-gloss"></div><span class="orb-text" id="orb-hp-text"></span></div>
+            <span class="orb-cap">HP</span>
+          </div>
+          <div class="bu-chat">
+            <div id="chat-box"></div>
+            <div id="chat-panel">
+              <div id="chat-channels">
+                <button data-ch="world">${T('ui.ch_world')}</button>
+                <button data-ch="guild">${T('ui.ch_guild')}</button>
+                <button data-ch="private">${T('ui.ch_private')}</button>
+              </div>
+              <input id="chat-input" placeholder="" />
+              <button id="chat-send">${T('ui.send')}</button>
+            </div>
+          </div>
         </div>
-        <input id="chat-input" placeholder="" />
-        <button id="chat-send">${T('ui.send')}</button>
-      </div>
-      <div id="skill-bar"></div>
-      <div id="action-bar">
-        <button class="abtn" data-panel="bag">🎒${T('ui.bag')}</button>
-        <button class="abtn" data-panel="char">👤${T('ui.attributes')}</button>
-        <button class="abtn" data-panel="skills">📖${T('ui.skills')}</button>
-        <button class="abtn" data-panel="guild">⚔️${T('ui.guild')}</button>
-        <button class="abtn" data-panel="auction">🏛️${T('ui.auction')}</button>
-        <button class="abtn" data-panel="signin">🎁${T('ui.signin')}</button>
-        <button class="abtn" data-panel="ranking">🏆${T('ui.ranking')}</button>
-        <button class="abtn" data-panel="settings">⚙️${T('ui.settings')}</button>
-        <button class="abtn" data-panel="help">❓${T('ui.help')}</button>
-      </div>
-      <div id="mode-select">
-        <select id="mode-sel">
-          <option value="0">${T('ui.mode_peace')}</option>
-          <option value="1">${T('ui.mode_all')}</option>
-          <option value="2">${T('ui.mode_guild')}</option>
-          <option value="3">${T('ui.mode_justice')}</option>
-        </select>
+        <div class="bu-center">
+          <div id="skill-bar"></div>
+        </div>
+        <div class="bu-right">
+          <div id="action-bar">
+            <button class="abtn" data-panel="bag" title="${T('ui.bag')}">🎒<span>${T('ui.bag')}</span></button>
+            <button class="abtn" data-panel="char" title="${T('ui.attributes')}">👤<span>${T('ui.attributes')}</span></button>
+            <button class="abtn" data-panel="skills" title="${T('ui.skills')}">📖<span>${T('ui.skills')}</span></button>
+            <button class="abtn" data-panel="guild" title="${T('ui.guild')}">⚔️<span>${T('ui.guild')}</span></button>
+            <button class="abtn" data-panel="auction" title="${T('ui.auction')}">🏛️<span>${T('ui.auction')}</span></button>
+            <button class="abtn" data-panel="signin" title="${T('ui.signin')}">🎁<span>${T('ui.signin')}</span></button>
+            <button class="abtn" data-panel="ranking" title="${T('ui.ranking')}">🏆<span>${T('ui.ranking')}</span></button>
+            <button class="abtn" data-panel="settings" title="${T('ui.settings')}">⚙️<span>${T('ui.settings')}</span></button>
+            <button class="abtn" data-panel="help" title="${T('ui.help')}">❓<span>${T('ui.help')}</span></button>
+          </div>
+          <div class="orb-wrap">
+            <div class="orb mp-orb"><div class="orb-liquid" id="orb-mp"></div><div class="orb-gloss"></div><span class="orb-text" id="orb-mp-text"></span></div>
+            <span class="orb-cap">MP</span>
+          </div>
+        </div>
       </div>
       <div id="panel-layer"></div>
       <div id="joystick"><div id="joystick-base"><div id="joystick-knob"></div></div></div>
-      <div id="portals-hint"></div>
     `;
     // chat
     $('chat-send').onclick = sendChat;
@@ -285,19 +299,31 @@ const UI = (() => {
     bar.innerHTML = '';
     const s = G.state.self;
     if (!s) return;
-    const ids = Object.keys(s.skills || {});
-    ids.forEach((sk, i) => {
-      G.state.skillSlots[i] = sk;
+    const PASSIVE = { warrior_basic: 1 };
+    const ids = Object.keys(s.skills || {}).filter(id => !PASSIVE[id]).slice(0, 8);
+    for (let i = 0; i < 8; i++) {
+      const sk = ids[i];
+      G.state.skillSlots[i] = sk || '';
       const btn = document.createElement('button');
-      btn.className = 'skill-slot';
-      btn.title = T(sk);
-      btn.textContent = (i + 1);
+      btn.className = 'skill-slot' + (sk ? '' : ' empty');
+      if (!sk) {
+        btn.innerHTML = `<b>${i + 1}</b>`;
+        btn.disabled = true;
+        bar.appendChild(btn);
+        continue;
+      }
+      const full = T('skill.' + sk) || sk;
+      const short = full.slice(0, 2);
+      const rec = s.skills[sk];
+      const lv = (rec && typeof rec === 'object' ? rec.level : rec) || 1;
+      btn.title = `${full} Lv${lv}  [${i + 1}]`;
+      btn.innerHTML = `<b>${i + 1}</b><i>${escapeHtml(short)}</i><s>${lv}</s>`;
       btn.onclick = () => {
         const target = G.state.selectedTarget;
         Net.send('cast', { skill: sk, target });
       };
       bar.appendChild(btn);
-    });
+    }
   }
 
   function refreshSelf() {
@@ -315,14 +341,16 @@ const UI = (() => {
     $('hud-hp-text').textContent = `${Math.ceil(s.hp)}/${s.maxHp}`;
     $('hud-mp-text').textContent = `${Math.ceil(s.mp)}/${s.maxMp}`;
     $('hud-exp-text').textContent = `經驗 ${s.exp}/${s.expNext}`;
-    // 紅藍球
+    // 紅藍球:液面高度,不是圓餅圖
     const orbHp = $('orb-hp'), orbMp = $('orb-mp');
     if (orbHp) {
-      orbHp.style.background = `conic-gradient(#ff3a2a 0% ${hpPct * 100}%, #2a0a05 ${hpPct * 100}% 100%)`;
+      const cut = (1 - hpPct) * 100;
+      orbHp.style.background = `linear-gradient(180deg,#1c0503 0%,#1c0503 ${cut}%,#ff5a38 ${cut}%,#c01808 62%,#7a0a04 100%)`;
       $('orb-hp-text').textContent = Math.ceil(s.hp);
     }
     if (orbMp) {
-      orbMp.style.background = `conic-gradient(#2a7aff 0% ${mpPct * 100}%, #051a3a ${mpPct * 100}% 100%)`;
+      const cut = (1 - mpPct) * 100;
+      orbMp.style.background = `linear-gradient(180deg,#030a1c 0%,#030a1c ${cut}%,#5aa8ff ${cut}%,#1c50c8 62%,#0a2478 100%)`;
       $('orb-mp-text').textContent = Math.ceil(s.mp);
     }
     $('hud-gold').textContent = '💰 ' + s.gold.toLocaleString();
@@ -349,11 +377,11 @@ const UI = (() => {
     const ox = (160 - m.w * scale) / 2;
     const oy = (160 - m.h * scale) / 2;
     // 地形底
-    const groundColors = { town: '#5a6a3a', grass: '#4a7c3f', cave: '#3a3438', dungeon: '#2e2a30', temple: '#4a4438', mine: '#3a3438', castle: '#6a5c3a' };
-    ctx.fillStyle = groundColors[m.theme] || '#333';
+    const groundColors = { town: '#171410', grass: '#1c2114', cave: '#171318', dungeon: '#151318', temple: '#211c14', mine: '#1c1812', castle: '#211e17' };
+    ctx.fillStyle = groundColors[m.theme] || '#181818';
     ctx.fillRect(ox, oy, m.w * scale, m.h * scale);
-    // 阻擋格(樹/牆/水)
-    ctx.fillStyle = 'rgba(0,0,0,0.55)';
+    // 阻擋格(建築/樹/牆/水):土黃色,像羊皮地圖
+    ctx.fillStyle = 'rgba(146,124,86,0.55)';
     for (let i = 0; i < m.w * m.h; i++) {
       if (m.blocked && m.blocked[i]) {
         ctx.fillRect(ox + (i % m.w) * scale, oy + Math.floor(i / m.w) * scale, Math.max(1, scale), Math.max(1, scale));
@@ -613,9 +641,9 @@ const UI = (() => {
     const s = G.state.self;
     const rows = Object.entries(s.skills || {}).map(([id, sk]) => `
       <div class="skill-row" data-skill="${id}">
-        <span class="skill-name">${T(id)}</span>
+        <span class="skill-name">${T('skill.' + id) || id}</span>
         <span class="skill-lv">Lv${sk.level}</span>
-        <span class="skill-desc">${T(id.replace('skill.', 'skill.d_')) || ''}</span>
+        <span class="skill-desc">${T('skill.d_' + id) || ''}</span>
       </div>`).join('');
     return `
       <div class="panel-title">${T('ui.skills')} <button class="x" data-close>✕</button></div>
@@ -1009,11 +1037,30 @@ const UI = (() => {
     if (el) el.textContent = '🔴';
   }
 
+  function updateTargetBar() {
+    const bar = $('target-bar');
+    if (!bar) return;
+    const id = G.state.selectedTarget;
+    const e = id ? G.state.entities.get(id) : null;
+    if (!e || e.kind === 'item' || e.kind === 'fire' || e.hp === undefined) {
+      bar.style.display = 'none';
+      return;
+    }
+    bar.style.display = 'flex';
+    bar.dataset.kind = e.kind;
+    const nm = e.name ? (T(e.name) || e.name) : '';
+    $('target-name').textContent = nm + (e.level ? '  Lv' + e.level : '');
+    const pct = Math.max(0, Math.min(1, e.hp / (e.maxHp || 1)));
+    $('target-hp-fill').style.width = (pct * 100) + '%';
+    $('target-hp-text').textContent = `${Math.ceil(e.hp)} / ${e.maxHp || '?'}`;
+  }
+
   function onSnap() {
     if (panelOpen.has('bag') || panelOpen.has('char')) {
       // light refresh only on self events
     }
     drawMinimap();
+    updateTargetBar();
   }
 
   function onSelf(data) {

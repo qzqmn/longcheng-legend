@@ -1,21 +1,22 @@
 // Input: keyboard + mouse + touch joystick
-import G from './game.js?v=1';
-import RENDER from './render.js?v=1';
-import Net from './net.js?v=1';
-import I18N from './i18n.js?v=1';
-import SFX from './audio.js?v=1';
+import G from './game.js?v=3';
+import RENDER from './render.js?v=3';
+import Net from './net.js?v=3';
+import I18N from './i18n.js?v=3';
+import SFX from './audio.js?v=3';
 
 const INPUT = (() => {
   const keys = new Set();
+  // 螢幕方向 → 世界方向(等距鏡頭旋轉 45°)
   const KEY_DIRS = {
-    KeyW: 0, ArrowUp: 0,
-    KeyE: 1,
-    KeyD: 2, ArrowRight: 2,
-    KeyC: 3,
-    KeyS: 4, ArrowDown: 4,
-    KeyZ: 5,
-    KeyA: 6, ArrowLeft: 6,
-    KeyQ: 7,
+    KeyW: 7, ArrowUp: 7,
+    KeyE: 0,
+    KeyD: 1, ArrowRight: 1,
+    KeyC: 2,
+    KeyS: 3, ArrowDown: 3,
+    KeyZ: 4,
+    KeyA: 5, ArrowLeft: 5,
+    KeyQ: 6,
   };
 
   function isGame() { return G.state.screen === 'game'; }
@@ -37,21 +38,19 @@ const INPUT = (() => {
     let down = keys.has('KeyS') || keys.has('ArrowDown');
     let left = keys.has('KeyA') || keys.has('ArrowLeft');
     let right = keys.has('KeyD') || keys.has('ArrowRight');
-    const dirs = [];
-    if (up) dirs.push(0);
-    if (down) dirs.push(4);
-    if (left) dirs.push(6);
-    if (right) dirs.push(2);
-    if (up && right) return 1;
-    if (down && right) return 3;
-    if (down && left) return 5;
-    if (up && left) return 7;
-    if (dirs.length > 0) return dirs[0];
-    // QEZC diagonals
-    if (keys.has('KeyE')) return 1;
-    if (keys.has('KeyC')) return 3;
-    if (keys.has('KeyZ')) return 5;
-    if (keys.has('KeyQ')) return 7;
+    if (up && right) return 0;
+    if (down && right) return 2;
+    if (down && left) return 4;
+    if (up && left) return 6;
+    if (up) return 7;
+    if (down) return 3;
+    if (left) return 5;
+    if (right) return 1;
+    // QEZC:螢幕斜向
+    if (keys.has('KeyE')) return 0;
+    if (keys.has('KeyC')) return 2;
+    if (keys.has('KeyZ')) return 4;
+    if (keys.has('KeyQ')) return 6;
     return -1;
   }
 
@@ -128,18 +127,7 @@ const INPUT = (() => {
   function onMouseDown(e) {
     if (!isGame()) return;
     if (e.button !== 0) return;
-    const pos = RENDER.screenToWorld(e.clientX, e.clientY);
-    // find clicked entity
-    let best = null;
-    let bestD = 1.2;
-    for (const ent of G.state.entities.values()) {
-      if (ent.kind !== 'monster' && ent.kind !== 'player' && ent.kind !== 'npc') continue;
-      const h = ((ent.h || 16) / 16) / 2;
-      const dx = ent.x - pos.x;
-      const dy = ent.y - pos.y - h;
-      const d = Math.sqrt(dx * dx + dy * dy);
-      if (d < bestD) { best = ent; bestD = d; }
-    }
+    const best = RENDER.pickEntity(e.clientX, e.clientY);
     if (best) {
       G.state.selectedTarget = best.id;
       if (best.kind === 'monster' || (best.kind === 'player' && best.id !== G.state.self?.id)) {
@@ -160,18 +148,8 @@ const INPUT = (() => {
   function onContextMenu(e) {
     e.preventDefault();
     if (!isGame()) return;
-    const pos = RENDER.screenToWorld(e.clientX, e.clientY);
-    let best = null;
-    let bestD = 1.2;
-    for (const ent of G.state.entities.values()) {
-      if (ent.kind !== 'monster' && ent.kind !== 'player') continue;
-      const h = ((ent.h || 16) / 16) / 2;
-      const dx = ent.x - pos.x;
-      const dy = ent.y - pos.y - h;
-      const d = Math.sqrt(dx * dx + dy * dy);
-      if (d < bestD) { best = ent; bestD = d; }
-    }
-    if (best) {
+    const best = RENDER.pickEntity(e.clientX, e.clientY);
+    if (best && (best.kind === 'monster' || best.kind === 'player')) {
       G.state.selectedTarget = best.id;
       Net.send('attack', best.id);
     }
@@ -224,8 +202,9 @@ const INPUT = (() => {
         // direction
         if (d > 12) {
           const ang = Math.atan2(dy, dx);
-          let dir = ((Math.round(ang / (Math.PI / 4)) % 8) + 8) % 8;
-          // map joystick dir to server dir (screen coords same as world here)
+          const screenDir = ((Math.round(ang / (Math.PI / 4)) % 8) + 8) % 8;
+          // 螢幕方向轉世界方向(等距投影)
+          const dir = (screenDir + 1) % 8;
           if (dir !== lastSentDir) {
             lastSentDir = dir;
             Net.send('move', dir);
@@ -266,6 +245,6 @@ const INPUT = (() => {
   return { init, sendMove };
 })();
 
-import UI from './ui.js?v=1';
+import UI from './ui.js?v=3';
 
 export default INPUT;
