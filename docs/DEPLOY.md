@@ -2,38 +2,41 @@
 
 一個 Docker 容器,任何 Linux VPS 都能跑。支援 amd64 / arm64。
 
-## 最快速部署(手動 build)
+## 最快:一鍵拉取公開鏡像(推薦)
+
+GHCR 上已有 amd64 / arm64 多架構鏡像,不必 clone 代碼:
 
 ```bash
-# 1. 取得代碼
-git clone https://github.com/<你的帳號>/longcheng-legend.git
-cd longcheng-legend
-
-# 2. 設定密鑰(必改!)
-echo "JWT_SECRET=$(openssl rand -hex 32)" > .env
-
-# 3. 啟動
-docker compose up -d --build
-
-# 4. 打開 http://<VPS-IP>:3000
+docker run -d --name longcheng-legend --restart unless-stopped \
+  -p 3000:3000 \
+  -e JWT_SECRET="$(openssl rand -hex 32)" \
+  -e SITE_URL="http://<VPS-IP>:3000" \
+  -v longcheng-data:/data \
+  ghcr.io/qzqmn/longcheng-legend:latest
 ```
 
-## 用 GitHub Actions 鏡像部署(推薦)
+資料保存在 `longcheng-data` volume。升級時先 `docker pull` 新鏡像,再移除舊容器並用同一條 `docker run` 重建即可,volume 不會丟。
 
-推送到 GitHub 後,`.github/workflows/docker-publish.yml` 會自動構建並發佈到 **GHCR**:
+## 從原始碼建置
 
 ```bash
-# 在 VPS 上:
-git clone https://github.com/<你的帳號>/longcheng-legend.git
+git clone https://github.com/qzqmn/longcheng-legend.git
 cd longcheng-legend
-# 修改 docker-compose.yml 的 image 為:
-#   image: ghcr.io/<你的帳號>/longcheng-legend:latest
+echo "JWT_SECRET=$(openssl rand -hex 32)" > .env
+docker compose up -d --build
+```
+
+## 用 GHCR 鏡像 + Compose
+
+```bash
+git clone https://github.com/qzqmn/longcheng-legend.git
+cd longcheng-legend
 echo "JWT_SECRET=$(openssl rand -hex 32)" > .env
 docker compose pull
 docker compose up -d
 ```
 
-> 私有倉庫需要先建立 GitHub Personal Access Token(Package:read)並 `docker login ghcr.io -u <帳號> -p <token>`。
+> 公開倉庫可直接拉取;fork 後請把 `docker-compose.yml` 的 image 改成自己的帳號。私有倉庫需先建立 GitHub Personal Access Token(Package:read)並 `docker login ghcr.io`。
 
 ## HTTPS 反向代理(Caddy,最簡單)
 

@@ -17,12 +17,25 @@
 
 ## 快速開始
 
+最快:直接拉取已發布的公開鏡像(amd64 / arm64):
+
 ```bash
-git clone https://github.com/<you>/longcheng-legend.git
+docker run -d --name longcheng-legend --restart unless-stopped \
+  -p 3000:3000 \
+  -e JWT_SECRET="$(openssl rand -hex 32)" \
+  -e SITE_URL="http://<你的VPS-IP>:3000" \
+  -v longcheng-data:/data \
+  ghcr.io/qzqmn/longcheng-legend:latest
+# 打開 http://<你的VPS-IP>:3000
+```
+
+從原始碼建置:
+
+```bash
+git clone https://github.com/qzqmn/longcheng-legend.git
 cd longcheng-legend
 cp .env.example .env   # 編輯 .env,改 JWT_SECRET
 docker compose up -d --build
-# 打開 http://<你的VPS-IP>:3000
 ```
 
 詳細部署(HTTPS 反代、防火牆、備份)見 [docs/DEPLOY.md](docs/DEPLOY.md)。

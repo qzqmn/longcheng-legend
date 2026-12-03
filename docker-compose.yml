@@ -1,7 +1,7 @@
 services:
   game:
     build: .
-    image: ghcr.io/your-github-username/longcheng-legend:latest
+    image: ghcr.io/qzqmn/longcheng-legend:latest
     container_name: longcheng-legend
     restart: unless-stopped
     ports:
