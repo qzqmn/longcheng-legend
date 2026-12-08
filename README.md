@@ -4,6 +4,8 @@
 
 [PRD](docs/PRD.md) · [部署指南](docs/DEPLOY.md) · [數值設計](docs/GAME_DESIGN.md) · [GM 指南](docs/GM_GUIDE.md) · [素材檢視](/atlas.html) · [第三方素材聲明](THIRD-PARTY-NOTICES.md)
 
+![龍城畫面](docs/preview-town.jpg)
+
 ## 特性
 
 - **三職業**:戰士 / 法師 / 道士,致敬經典成長曲線與技能節奏(7 級學首技、35 級學大招)
@@ -54,8 +56,9 @@ node scripts/smoke.mjs   # 端到端測試(需先 build)
 
 | 操作 | 鍵位 |
 |---|---|
-| 移動 | WASD / 方向鍵 |
+| 移動 | WASD / 方向鍵 / 點擊地面自動尋路 |
 | 攻擊/拾取 | 滑鼠左鍵點怪 / F / 空白 |
+| 世界地圖 | 點右上小地圖或按 M |
 | 背包 | B(裝備=點物品後「穿戴」) |
 | 屬性 | C |
 | 技能 | K,快捷鍵 1-8 |
@@ -66,8 +69,9 @@ node scripts/smoke.mjs   # 端到端測試(需先 build)
 ## 授權
 
 - 程式碼:[MIT](LICENSE)
-- 美術/音效:CC0 素材(Kenney,見 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md))
+- 美術:角色、怪物、城鎮由程式即時繪製(原創);部分通用素材為 CC0(Kenney,見 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md))
+- 音效:CC0 / 程序化合成
 
 ## 免責聲明
 
-本項目為**原創致敬作品**:全部程式碼原創,美術使用 CC0 公共領域素材,不包含、不復刻任何受版權保護的官方遊戲素材、音樂、程式碼或商標名稱。與任何官方遊戲、公司無關。
+本項目為**原創致敬作品**:全部程式碼與程序化美術原創,通用素材來自 CC0 公共領域,不包含、不復刻任何受版權保護的官方遊戲素材、音樂、程式碼或商標名稱。與任何官方遊戲、公司無關。
