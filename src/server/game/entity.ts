@@ -33,7 +33,7 @@ export class Entity {
     this.id = nextId();
     this.x = x;
     this.y = y;
-    this.dir = 2;
+    this.dir = 4; // 預設面向南(鏡頭),和經典傳奇的站立姿勢一致
     this.sprite = 'ghost';
     this.w = 16;
     this.h = 16;

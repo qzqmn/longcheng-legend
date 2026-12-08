@@ -60,6 +60,7 @@ export class World {
         e.id = 'npc_' + npc.id;
         e.kind = 'npc';
         e.sprite = NPC_SPRITES[npc.sprite] || 'hero_sage';
+        e.dir = 4; // 面向鏡頭,讓玩家看得見 NPC 的臉
         e.w = 16; e.h = 16;
         this.npcEntities.set(e.id, e);
       }
@@ -159,7 +160,9 @@ export class World {
         for (const e of all) {
           if (e.id === p.id) continue;
           if (dist(e.x, e.y, p.x, p.y) > 16) continue;
-          visible.push((e as Player | Monster | GroundItem).netSnapshot ? (e as Player | Monster | GroundItem).netSnapshot() : { id: e.id, kind: e.kind, x: e.x, y: e.y, sprite: e.sprite });
+          visible.push((e as Player | Monster | GroundItem).netSnapshot
+            ? (e as Player | Monster | GroundItem).netSnapshot()
+            : { id: e.id, kind: e.kind, x: e.x, y: e.y, dir: e.dir, sprite: e.sprite, tint: e.tint });
         }
         // include self last
         visible.push(p.netSnapshot());

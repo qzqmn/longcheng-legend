@@ -1,9 +1,9 @@
 // Canvas renderer — 傳奇式 2:1 斜角鏡頭(原創程序化美術)
 // 世界座標(格)→ 屏幕:isoX=(x-y)*TW/2, isoY=(x+y)*TH/2
-import ATLAS from './atlas.js?v=3';
-import G from './game.js?v=3';
-import I18N from './i18n.js?v=3';
-import GEN from './genchars.js?v=3';
+import ATLAS from './atlas.js?v=6';
+import G from './game.js?v=6';
+import I18N from './i18n.js?v=6';
+import GEN from './genchars.js?v=6';
 
 const RENDER = (() => {
   const canvas = document.getElementById('game-canvas');
@@ -57,19 +57,20 @@ const RENDER = (() => {
 
   const PAL = {
     grass: {
-      grass: ['#363b25', '#393e29', '#343922', '#3c412b', '#373c26'],
-      dirt: ['#443a2a', '#483e2d', '#413727'],
-      road: ['#4d4230', '#514633', '#4a3f2d'],
-      water: ['#1f3a42', '#24424a', '#1b3239'],
-      stone: ['#4c4840', '#504c44', '#48443c'],
+      grass: ['#5d6a33', '#64713a', '#58652f', '#6b7841', '#525f2b'],
+      dirt: ['#756449', '#7d6b4e', '#6d5c42'],
+      road: ['#8a7955', '#93815c', '#82714e'],
+      water: ['#2b4e56', '#31565e', '#25464e'],
+      stone: ['#777266', '#7e796d', '#706b5f'],
     },
     town: {
-      grass: ['#363b25', '#383d27', '#343922', '#3a3f29'],
-      dirt: ['#443a2a', '#463c2c', '#423828'],
-      road: ['#4e4331', '#504532', '#4c412f', '#524735'],
-      water: ['#1f3a42', '#24424a'],
-      stone: ['#4f4c44', '#514e46', '#4d4a42'],
-      plaza: ['#545149', '#56534b', '#524f47', '#58554d'],
+      // 真正的傳奇城鎮:偏黃的橄欖綠草地 + 黃土大道 + 灰石廣場
+      grass: ['#606b35', '#636e38', '#5d6832', '#66713a'],
+      dirt: ['#756346', '#796749', '#715f43'],
+      road: ['#8a7854', '#8d7b57', '#877552', '#8f7d59'],
+      water: ['#2b4e56', '#31565e'],
+      stone: ['#7b7569', '#7f796d', '#777165'],
+      plaza: ['#87816f', '#8a8472', '#847e6c', '#8c8674'],
     },
     cave: { floor: ['#2c251b', '#342c21', '#3b3326', '#272118'], wall: ['#1c1711', '#241e17'] },
     dungeon: { floor: ['#30303a', '#383842', '#3f3f4a', '#292932'], wall: ['#181820', '#202028'] },
@@ -140,25 +141,43 @@ const RENDER = (() => {
     const perTile = hash2(tx, ty, 13);
     const stoneFloor = kind === 'stone' || kind === 'plaza';
     if (perTile < 0.5) {
-      x.fillStyle = `rgba(0,0,0,${stoneFloor ? 0.012 : 0.02 + perTile * 0.055})`;
+      x.fillStyle = `rgba(0,0,0,${stoneFloor ? 0.010 : 0.008 + perTile * 0.028})`;
       x.fill();
     } else {
-      x.fillStyle = `rgba(255,244,214,${stoneFloor ? 0.008 : (perTile - 0.5) * 0.04})`;
+      x.fillStyle = `rgba(255,244,214,${stoneFloor ? 0.006 : (perTile - 0.5) * 0.022})`;
       x.fill();
     }
 
-    // 只在部分邊緣加暗,絕不畫整齊格線
+    // 菱形地磚:石地/黃土有清楚接縫,草地只有極淡的格線
+    const softEdge = kind === 'grass' || kind === 'flower';
+    x.beginPath();
+    x.moveTo(cx, 1); x.lineTo(tw - 1, cy); x.lineTo(cx, th - 1); x.lineTo(1, cy); x.closePath();
+    x.strokeStyle = softEdge ? 'rgba(30,38,16,0.11)'
+      : stoneFloor ? 'rgba(40,32,22,0.26)' : 'rgba(28,34,14,0.20)';
+    x.lineWidth = 1;
+    x.stroke();
+    // 左上受光、右下背光,讓菱形有微微凸起的厚度
+    x.beginPath();
+    x.moveTo(1, cy); x.lineTo(cx, 1); x.lineTo(tw - 1, cy);
+    x.strokeStyle = stoneFloor ? 'rgba(255,246,206,0.10)' : 'rgba(255,246,206,0.055)';
+    x.stroke();
+    x.beginPath();
+    x.moveTo(tw - 1, cy); x.lineTo(cx, th - 1); x.lineTo(1, cy);
+    x.strokeStyle = stoneFloor ? 'rgba(0,0,0,0.13)' : 'rgba(0,0,0,0.08)';
+    x.stroke();
+
+    // 只在部分邊緣加暗,打散過於整齊的網格
     if (hash2(tx, ty, 23) < 0.42) {
       x.beginPath();
       x.moveTo(1, cy); x.lineTo(cx, th - 1);
-      x.strokeStyle = 'rgba(0,0,0,0.16)';
+      x.strokeStyle = softEdge ? 'rgba(0,0,0,0.055)' : 'rgba(0,0,0,0.10)';
       x.lineWidth = 1;
       x.stroke();
     }
     if (hash2(tx, ty, 29) < 0.18) {
       x.beginPath();
       x.moveTo(cx, 2); x.lineTo(2, cy);
-      x.strokeStyle = 'rgba(255,238,198,0.05)';
+      x.strokeStyle = 'rgba(255,238,198,0.045)';
       x.stroke();
     }
 
@@ -184,10 +203,10 @@ const RENDER = (() => {
         const hw = (tw / 2) * (1 - Math.abs(yy - cy) / (th / 2)) * 0.82;
         const xx = cx + (rng() * 2 - 1) * hw;
         if (rng() < 0.28) {
-          x.fillStyle = 'rgba(58,50,32,0.30)';
+          x.fillStyle = 'rgba(84,70,40,0.30)';
           x.fillRect(Math.round(xx - 1), Math.round(yy), 3, 1);
         }
-        x.fillStyle = rng() < 0.5 ? 'rgba(96,112,52,0.55)' : 'rgba(52,62,30,0.6)';
+        x.fillStyle = rng() < 0.5 ? 'rgba(139,156,72,0.62)' : 'rgba(78,92,40,0.62)';
         x.fillRect(Math.round(xx), Math.round(yy), 1, rng() < 0.5 ? 2 : 1);
         if (rng() < 0.3) x.fillRect(Math.round(xx + 1), Math.round(yy - 1), 1, 1);
       }
@@ -235,6 +254,17 @@ const RENDER = (() => {
       }
     }
     if (kind === 'stone' || kind === 'plaza') {
+      // 內縮一圈的石板,讓廣場有一塊塊鋪石的層次
+      x.beginPath();
+      x.moveTo(cx, cy - th * 0.30);
+      x.lineTo(cx + tw * 0.30, cy);
+      x.lineTo(cx, cy + th * 0.30);
+      x.lineTo(cx - tw * 0.30, cy);
+      x.closePath();
+      x.fillStyle = (bucket % 3 === 0) ? 'rgba(255,246,220,0.055)' : 'rgba(30,26,20,0.055)';
+      x.fill();
+      x.strokeStyle = 'rgba(30,24,18,0.16)';
+      x.stroke();
       // 石地:只用零散裂痕,不畫整齊接縫(避免整片地板出現重複圖案)
       if (rng() < 0.28) {
         const yy = 5 + rng() * (th - 10);
@@ -389,6 +419,60 @@ const RENDER = (() => {
     ctx.restore();
   }
 
+  // 民居白牆:石灰牆 + 深色木構架 + 石砌牆腳(傳奇小鎮最典型的房子)
+  function paintPlasterFace(a, b, hPx, opt) {
+    facePath(a, b, hPx);
+    ctx.fill();
+    ctx.save();
+    facePath(a, b, hPx);
+    ctx.clip();
+    const left = Math.min(a.x, b.x), right = Math.max(a.x, b.x);
+    const bottom = Math.max(a.y, b.y) + hPx;
+    // 牆面縱向明暗:屋簷下偏暗,牆腳更暗
+    const g = ctx.createLinearGradient(0, bottom - hPx, 0, bottom);
+    g.addColorStop(0, 'rgba(0,0,0,0.18)');
+    g.addColorStop(0.35, 'rgba(255,246,220,0.035)');
+    g.addColorStop(1, 'rgba(0,0,0,0.20)');
+    ctx.fillStyle = g;
+    ctx.fillRect(left - 2, bottom - hPx, right - left + 4, hPx);
+
+    // 石砌牆腳
+    const baseH = Math.max(3, hPx * 0.18);
+    ctx.fillStyle = opt.base || '#7a6c56';
+    ctx.fillRect(left - 2, bottom - baseH, right - left + 4, baseH);
+    ctx.strokeStyle = 'rgba(0,0,0,0.28)';
+    ctx.lineWidth = 1;
+    for (const u of [0.3, 0.62]) {
+      const p1 = facePoint(a, b, hPx, u, 1 - baseH / hPx);
+      const p2 = facePoint(a, b, hPx, u, 1);
+      ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+    }
+
+    // 木構架:立柱 + 上下橫樑
+    ctx.strokeStyle = opt.timber || 'rgba(48,32,18,0.82)';
+    ctx.lineWidth = Math.max(1.5, TW() * 0.035);
+    for (const u of [0.035, 0.965]) {
+      const p1 = facePoint(a, b, hPx, u, 0.06);
+      const p2 = facePoint(a, b, hPx, u, 0.84);
+      ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+    }
+    for (const v of [0.10, 0.80]) {
+      const p1 = facePoint(a, b, hPx, 0.02, v);
+      const p2 = facePoint(a, b, hPx, 0.98, v);
+      ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+    }
+    // 牆面斑駁
+    const seed = Math.floor((a.x + b.y) * 0.37);
+    const rg = mulberry(seed * 2654435761);
+    for (let i = 0; i < 4; i++) {
+      const v = 0.2 + rg() * 0.5;
+      const p = facePoint(a, b, hPx, 0.1 + rg() * 0.8, v);
+      ctx.fillStyle = rg() < 0.5 ? 'rgba(80,64,40,0.06)' : 'rgba(255,248,224,0.06)';
+      ctx.fillRect(Math.round(p.x), Math.round(p.y), 2, 1);
+    }
+    ctx.restore();
+  }
+
   function paintWindow(a, b, hPx, u0, v0, warm) {
     const q = [
       facePoint(a, b, hPx, u0, v0),
@@ -438,7 +522,8 @@ const RENDER = (() => {
       const a = { x: cx - tw / 2, y: cy };
       const b = { x: cx, y: cy + th / 2 };
       ctx.fillStyle = opt.sideSW;
-      paintWallFace(a, b, hPx, opt);
+      if (opt.plaster) paintPlasterFace(a, b, hPx, opt);
+      else paintWallFace(a, b, hPx, opt);
       if (opt.window && (hash2(tx, ty, 31) < 0.55)) paintWindow(a, b, hPx, hash2(tx, ty, 37) < 0.5 ? 0.28 : 0.6, 0.3, hash2(tx, ty, 53) < 0.45);
     }
     // 右南面
@@ -446,7 +531,8 @@ const RENDER = (() => {
       const a = { x: cx, y: cy + th / 2 };
       const b = { x: cx + tw / 2, y: cy };
       ctx.fillStyle = opt.sideSE;
-      paintWallFace(a, b, hPx, opt);
+      if (opt.plaster) paintPlasterFace(a, b, hPx, opt);
+      else paintWallFace(a, b, hPx, opt);
       if (opt.window && hash2(tx, ty, 67) < 0.5) paintWindow(a, b, hPx, 0.36, 0.34, hash2(tx, ty, 71) < 0.4);
     }
     // 木構橫樑
@@ -530,9 +616,12 @@ const RENDER = (() => {
 
   // ---------- 整棟建築:連續斜屋頂 ----------
   const ROOF_PAL = [
-    { a: '#6d4436', b: '#4a2d23', c: '#33201a', ridge: '#a8855e', eave: '#1d100c' },
-    { a: '#5f4d35', b: '#40311f', c: '#2b2115', ridge: '#8f7c58', eave: '#17110a' },
-    { a: '#4f555d', b: '#343a42', c: '#22262c', ridge: '#8a95a2', eave: '#12161b' },
+    // 褐瓦
+    { a: '#8a6a50', b: '#6b513c', c: '#4a3628', ridge: '#b8a080', eave: '#241710' },
+    // 青灰瓦
+    { a: '#79817c', b: '#5c6360', c: '#414743', ridge: '#aab3ad', eave: '#1c201e' },
+    // 灰藍瓦(主色)
+    { a: '#6f7984', b: '#545d67', c: '#3a4149', ridge: '#acb6c2', eave: '#181d23' },
   ];
 
   function buildingStyle(idx) {
@@ -543,7 +632,8 @@ const RENDER = (() => {
   }
 
   function buildingHeight(style) {
-    return style === 0 ? 2.45 : style === 1 ? 2.25 : 2.7;
+    // 一層半到兩層的民房;低屋脊 + 小平面,不再像倉庫
+    return style === 0 ? 1.95 : style === 1 ? 1.82 : 2.08;
   }
 
   let bldCache = null;
@@ -669,10 +759,10 @@ const RENDER = (() => {
       const t = i / rows;
       const p1 = lerpPt(e0, r0, t);
       const p2 = lerpPt(e1, r1, t);
-      ctx.strokeStyle = 'rgba(0,0,0,0.42)';
+      ctx.strokeStyle = 'rgba(0,0,0,0.30)';
       ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
-      ctx.strokeStyle = 'rgba(255,232,190,0.10)';
+      ctx.strokeStyle = 'rgba(255,240,205,0.13)';
       ctx.beginPath(); ctx.moveTo(p1.x, p1.y - 1); ctx.lineTo(p2.x, p2.y - 1); ctx.stroke();
     }
     // 交錯瓦縫
@@ -683,7 +773,7 @@ const RENDER = (() => {
         const a0 = lerpPt(e0, r0, t0), b0 = lerpPt(e1, r1, t0);
         const a1 = lerpPt(e0, r0, t1), b1 = lerpPt(e1, r1, t1);
         const p1 = lerpPt(a0, b0, u), p2 = lerpPt(a1, b1, u);
-        ctx.strokeStyle = 'rgba(0,0,0,0.26)';
+        ctx.strokeStyle = 'rgba(0,0,0,0.18)';
         ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
       }
     }
@@ -692,7 +782,7 @@ const RENDER = (() => {
       const a0 = lerpPt(e0, r0, 0), b0 = lerpPt(e1, r1, 0);
       const a1 = lerpPt(e0, r0, 1), b1 = lerpPt(e1, r1, 1);
       const p1 = lerpPt(a0, b0, u), p2 = lerpPt(a1, b1, u);
-      ctx.strokeStyle = (Math.round(u * 100) % 2 === 0) ? 'rgba(255,230,190,0.075)' : 'rgba(0,0,0,0.095)';
+      ctx.strokeStyle = (Math.round(u * 100) % 2 === 0) ? 'rgba(255,238,205,0.11)' : 'rgba(0,0,0,0.075)';
       ctx.lineWidth = Math.max(1.5, 2 * z);
       ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
     }
@@ -717,9 +807,10 @@ const RENDER = (() => {
   }
 
   const ROOF_WALL = [
-    { sw: '#46362a', se: '#554232' },
-    { sw: '#443628', se: '#52402e' },
-    { sw: '#44443f', se: '#52524b' },
+    // 白牆 + 深色木構,是傳奇城鎮最典型的民居外觀
+    { sw: '#b9a98b', se: '#cdbd9f', timber: 'rgba(48,32,18,0.82)', base: '#7e705a' },
+    { sw: '#ad9a78', se: '#c2af8c', timber: 'rgba(52,36,20,0.82)', base: '#766751' },
+    { sw: '#b3aa98', se: '#c7beac', timber: 'rgba(38,32,26,0.82)', base: '#7d786b' },
   ];
 
   // 山牆:屋脊兩端露出的三角形牆面,讓屋頂不再是四坡帳篷
@@ -785,7 +876,8 @@ const RENDER = (() => {
     };
     const w = (b.x1 - b.x0 + 1), d = (b.y1 - b.y0 + 1);
     const longX = w >= d;
-    const rise = th * (0.82 + Math.min(0.36, Math.abs(w - d) * 0.028));
+    // 低矮的坡屋頂;小房子不該有高楼般的巨大屋脊
+    const rise = th * (0.52 + Math.min(0.16, Math.abs(w - d) * 0.02));
 
     // 玩家被前景屋頂遮住時,整片屋頂半透明,避免人物消失
     const self = G.state.self;
@@ -855,6 +947,22 @@ const RENDER = (() => {
     ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(rE.x, rE.y + 1); ctx.lineTo(rS.x, rS.y + 1); ctx.lineTo(rW.x, rW.y + 1); ctx.stroke();
 
+    // 飛簷:左右屋角向外上方翹起,中式屋頂的辨識度
+    for (const [p, sx] of [[rE, 1], [rW, -1]]) {
+      ctx.strokeStyle = pal.eave;
+      ctx.lineWidth = Math.max(2, 2.6 * z);
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+      ctx.quadraticCurveTo(p.x + sx * ov * 1.1, p.y + ov * 0.1, p.x + sx * ov * 2.0, p.y - ov * 0.75);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,226,176,0.22)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y - 1);
+      ctx.quadraticCurveTo(p.x + sx * ov * 1.1, p.y - 1 + ov * 0.1, p.x + sx * ov * 2.0, p.y - 1 - ov * 0.75);
+      ctx.stroke();
+    }
+
     // 南側瓦口:一排小瓦當,讓屋簷不再是一條直線
     const tileGap = Math.max(5, 7 * z);
     ctx.strokeStyle = 'rgba(0,0,0,0.32)';
@@ -885,8 +993,8 @@ const RENDER = (() => {
       ctx.fill();
     }
 
-    // 部分屋頂加煙囪與炊煙,增加城鎮生活感
-    if (hash2(b.x0, b.y0, 109) < 0.4) {
+    // 部分較大的屋頂加煙囪與炊煙,增加城鎮生活感
+    if (w * d >= 12 && hash2(b.x0, b.y0, 109) < 0.22) {
       const cp = lerpPt(rg1, rg2, hash2(b.x0, b.y0, 113) < 0.5 ? 0.28 : 0.72);
       const cw = Math.max(5, 6.5 * z), ch = Math.max(8, 10 * z);
       ctx.fillStyle = 'rgba(0,0,0,0.30)';
@@ -1094,21 +1202,21 @@ const RENDER = (() => {
         { y: 40, w: 34, h: 30 },
       ];
       for (const t of tiers) {
-        x.fillStyle = '#22301a';
+        x.fillStyle = '#2e4424';
         x.beginPath();
         x.moveTo(cx + lean, t.y);
         x.lineTo(cx + lean - t.w, t.y + t.h);
         x.lineTo(cx + lean + t.w, t.y + t.h);
         x.closePath();
         x.fill();
-        x.fillStyle = '#2c3e20';
+        x.fillStyle = '#3c562c';
         x.beginPath();
         x.moveTo(cx + lean, t.y + 4);
         x.lineTo(cx + lean - t.w + 6, t.y + t.h - 2);
         x.lineTo(cx + lean + t.w - 6, t.y + t.h - 2);
         x.closePath();
         x.fill();
-        x.fillStyle = '#3a4e28';
+        x.fillStyle = '#4e6c36';
         x.beginPath();
         x.moveTo(cx + lean - 2, t.y + 6);
         x.lineTo(cx + lean - 10, t.y + t.h - 4);
@@ -1130,13 +1238,13 @@ const RENDER = (() => {
         [cx + lean - 4, base - 44, 22, 15],
       ];
       for (const [bx, by, bw, bh] of blobs) {
-        x.fillStyle = '#243418';
+        x.fillStyle = '#33481f';
         x.beginPath(); x.ellipse(bx, by, bw, bh, 0, 0, Math.PI * 2); x.fill();
       }
       for (const [bx, by, bw, bh] of blobs) {
-        x.fillStyle = '#2e4220';
+        x.fillStyle = '#45622a';
         x.beginPath(); x.ellipse(bx, by - 2, bw - 3, bh - 3, 0, 0, Math.PI * 2); x.fill();
-        x.fillStyle = '#3c5228';
+        x.fillStyle = '#587a34';
         x.beginPath(); x.ellipse(bx - 3, by - 5, bw * 0.45, bh * 0.4, 0, 0, Math.PI * 2); x.fill();
       }
       x.fillStyle = 'rgba(0,0,0,0.28)';
@@ -1488,19 +1596,20 @@ const RENDER = (() => {
       }
     } else if (kind === 'building') {
       const st = buildingStyle(idx);
+      const wall = ROOF_WALL[st] || ROOF_WALL[0];
       const doorB = bldCache && bldCache.doors && bldCache.doors.get(tx + ',' + ty);
       drawBlock(pos, tx, ty, m, {
         height: buildingHeight(st),
-        top: '#3a2c22',
-        sideSW: st === 2 ? '#44443f' : st === 1 ? '#443628' : '#46362a',
-        sideSE: st === 2 ? '#52524b' : st === 1 ? '#52402e' : '#554232',
-        edge: 'rgba(255,230,180,0.14)',
-        courseColor: 'rgba(0,0,0,0.30)',
-        jointColor: 'rgba(0,0,0,0.20)',
+        top: '#332a20',
+        sideSW: wall.sw,
+        sideSE: wall.se,
+        plaster: true,
+        timber: wall.timber,
+        base: wall.base,
+        edge: 'rgba(255,240,200,0.16)',
         window: !doorB,
-        courses: 5,
+        courses: 3,
         topPattern: 'none',
-        beam: st === 1 ? 'rgba(28,18,10,0.55)' : null,
       });
       if (doorB) paintBuildingFront(pos, tx, ty, st, doorB);
     } else if (kind === 'pillar') {
@@ -1555,8 +1664,8 @@ const RENDER = (() => {
     return { pos, dw, dh, topY: pos.y - dh * 0.8, footY: pos.y, s: zoom / 2 };
   }
 
-  // 世界 8 方向 → 四向素材(斜角鏡頭下:北=背面,東/東北=右側,南/東南/西南=正面,西/西北=左側)
-  const DIR_ROW = [1, 2, 2, 0, 0, 0, 3, 3];
+  // 世界 8 方向 → 四向素材(斜角鏡頭下:北=背面,東北/東=右側,東南/南=正面,西南/西=左側,西北=背面)
+  const DIR_ROW = [1, 2, 2, 0, 0, 3, 3, 1];
 
   function drawGenEntity(e, t, attackUntil) {
     const sheet = GEN.get(e.sprite);
@@ -1936,18 +2045,30 @@ const RENDER = (() => {
 
   // ---------- 色調 ----------
   const THEME_TINTS = {
-    town: '#6a5a3a', grass: '#5a5a38', cave: '#1a2430', dungeon: '#181c2c',
-    temple: '#5a4426', mine: '#241a10', castle: '#4a443a',
+    town: '#8a7844', grass: '#7a7a44', cave: '#1a2430', dungeon: '#181c2c',
+    temple: '#6a5430', mine: '#241a10', castle: '#4a443a',
   };
   function drawGrade() {
     const w = window.innerWidth, h = window.innerHeight;
-    const tint = THEME_TINTS[G.state.map?.theme] || '#5a5a38';
+    const theme = G.state.map?.theme;
+    const tint = THEME_TINTS[theme] || '#7a7a44';
+    const outdoor = theme === 'town' || theme === 'grass';
     ctx.save();
+    // 白天戶外用極淡的暖色乘算,保留草地亮度;洞窟維持壓暗
     ctx.globalCompositeOperation = 'multiply';
-    ctx.globalAlpha = 0.18;
+    ctx.globalAlpha = outdoor ? 0.08 : 0.18;
     ctx.fillStyle = tint;
     ctx.fillRect(0, 0, w, h);
     ctx.restore();
+    if (outdoor) {
+      // 由左上照下的暖陽,讓屋頂與人物有日光感
+      const sun = ctx.createLinearGradient(0, 0, w * 0.7, h);
+      sun.addColorStop(0, 'rgba(255,238,190,0.10)');
+      sun.addColorStop(0.45, 'rgba(255,226,160,0.03)');
+      sun.addColorStop(1, 'rgba(40,30,10,0.04)');
+      ctx.fillStyle = sun;
+      ctx.fillRect(0, 0, w, h);
+    }
 
     // 洞窟/夜晚:四周壓黑
     if (G.state.map && (isCaveTheme(G.state.map.theme) || G.state.map.theme === 'castle')) {
@@ -1962,11 +2083,13 @@ const RENDER = (() => {
   let vignetteGrad = null;
   function drawVignette() {
     const w = window.innerWidth, h = window.innerHeight;
-    if (!vignetteGrad || vignetteGrad.w !== w || vignetteGrad.h !== h) {
-      const g = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.42, w / 2, h / 2, Math.max(w, h) * 0.8);
+    const theme = G.state.map?.theme;
+    const dark = isCaveTheme(theme) || theme === 'castle' ? 0.62 : 0.32;
+    if (!vignetteGrad || vignetteGrad.w !== w || vignetteGrad.h !== h || vignetteGrad.a !== dark) {
+      const g = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.46, w / 2, h / 2, Math.max(w, h) * 0.82);
       g.addColorStop(0, 'rgba(0,0,0,0)');
-      g.addColorStop(1, 'rgba(0,0,0,0.5)');
-      vignetteGrad = { g, w, h };
+      g.addColorStop(1, `rgba(0,0,0,${dark})`);
+      vignetteGrad = { g, w, h, a: dark };
     }
     ctx.fillStyle = vignetteGrad.g;
     ctx.fillRect(0, 0, w, h);

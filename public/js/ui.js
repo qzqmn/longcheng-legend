@@ -1,9 +1,9 @@
 // UI: screens, HUD, panels
-import G from './game.js?v=3';
-import I18N from './i18n.js?v=3';
-import Net from './net.js?v=3';
-import SFX from './audio.js?v=3';
-import ATLAS from './atlas.js?v=3';
+import G from './game.js?v=6';
+import I18N from './i18n.js?v=6';
+import Net from './net.js?v=6';
+import SFX from './audio.js?v=6';
+import ATLAS from './atlas.js?v=6';
 
 const T = (k, p) => I18N.t(k, p);
 const $ = id => document.getElementById(id);
@@ -269,6 +269,12 @@ const UI = (() => {
     renderSkillBar();
     // minimap canvas
     drawMinimap();
+    // 點小地圖 → 放大世界地圖(傳奇式)
+    const mm = $('minimap-wrap');
+    if (mm) {
+      mm.title = T('ui.map_hint');
+      mm.onclick = () => togglePanel('map');
+    }
   }
 
   function sendChat() {
@@ -366,62 +372,126 @@ const UI = (() => {
     if (panelOpen.has('skills')) renderSkillsPanel();
   }
 
-  function drawMinimap() {
-    const canvas = $('minimap-canvas');
+  const MAP_GROUND = {
+    grass: '#2f3a1e', town: '#3b421f', cave: '#1a1712', dungeon: '#15151d',
+    temple: '#2a2117', mine: '#211b11', castle: '#26241f',
+  };
+  const MAP_ROAD = '#6e5d3f';
+  const MAP_PLAZA = '#5c574b';
+  const MAP_WATER = '#24434b';
+  const MAP_BLOCK = 'rgba(132,106,66,0.78)';
+
+  function mapTileColor(m, i) {
+    if (!m.ground) return MAP_GROUND[m.theme] || '#1a1a1a';
+    const g = m.ground[i];
+    if (m.theme === 'town' || m.theme === 'grass') {
+      if (g >= 8 && g <= 13) return MAP_WATER;
+      if (g >= 14 && g <= 23) return MAP_ROAD;
+      if (g >= 63) return MAP_PLAZA;
+      if (g >= 5 && g <= 7) return '#4a4028';
+    }
+    if (m.theme === 'castle') return '#45413a';
+    return MAP_GROUND[m.theme] || '#2a2a22';
+  }
+
+  // 小地圖與大地圖共用同一套繪製,羊皮地圖風格
+  function drawMapTo(canvas, size) {
     if (!canvas) return;
+    if (canvas.width !== size) canvas.width = size;
+    if (canvas.height !== size) canvas.height = size;
     const ctx = canvas.getContext('2d');
     const m = G.state.map;
     const me = G.state.self;
     if (!m || !me) return;
-    const scale = 160 / Math.max(m.w, m.h);
-    const ox = (160 - m.w * scale) / 2;
-    const oy = (160 - m.h * scale) / 2;
-    // 地形底
-    const groundColors = { town: '#171410', grass: '#1c2114', cave: '#171318', dungeon: '#151318', temple: '#211c14', mine: '#1c1812', castle: '#211e17' };
-    ctx.fillStyle = groundColors[m.theme] || '#181818';
-    ctx.fillRect(ox, oy, m.w * scale, m.h * scale);
-    // 阻擋格(建築/樹/牆/水):土黃色,像羊皮地圖
-    ctx.fillStyle = 'rgba(146,124,86,0.55)';
-    for (let i = 0; i < m.w * m.h; i++) {
-      if (m.blocked && m.blocked[i]) {
+    ctx.clearRect(0, 0, size, size);
+    const scale = size / Math.max(m.w, m.h);
+    const ox = (size - m.w * scale) / 2;
+    const oy = (size - m.h * scale) / 2;
+
+    // 地形:逐格上色,讓道路/廣場/草地一眼可辨
+    ctx.fillStyle = MAP_GROUND[m.theme] || '#181818';
+    ctx.fillRect(0, 0, size, size);
+    if (m.ground) {
+      for (let y = 0; y < m.h; y++) {
+        for (let x = 0; x < m.w; x++) {
+          const i = y * m.w + x;
+          ctx.fillStyle = mapTileColor(m, i);
+          ctx.fillRect(ox + x * scale, oy + y * scale, Math.ceil(scale), Math.ceil(scale));
+        }
+      }
+    }
+    // 阻擋格:建築/城牆/樹木
+    if (m.blocked) {
+      ctx.fillStyle = MAP_BLOCK;
+      for (let i = 0; i < m.w * m.h; i++) {
+        if (!m.blocked[i]) continue;
         ctx.fillRect(ox + (i % m.w) * scale, oy + Math.floor(i / m.w) * scale, Math.max(1, scale), Math.max(1, scale));
       }
     }
     // 傳送點
-    ctx.fillStyle = '#55ccff';
     for (const p of m.portals || []) {
-      ctx.beginPath();
-      ctx.arc(ox + p.fromX * scale, oy + p.fromY * scale, 2.5, 0, Math.PI * 2);
-      ctx.fill();
+      const px = ox + (p.fromX + 0.5) * scale, py = oy + (p.fromY + 0.5) * scale;
+      ctx.fillStyle = '#55ccff';
+      ctx.beginPath(); ctx.arc(px, py, Math.max(2, size / 90), 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(0,0,0,0.6)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
     }
     // NPC
-    ctx.fillStyle = '#ffcc33';
     for (const n of m.npcs || []) {
-      ctx.fillRect(ox + n.x * scale - 1, oy + n.y * scale - 1, 2, 2);
+      const px = ox + (n.x + 0.5) * scale, py = oy + (n.y + 0.5) * scale;
+      ctx.fillStyle = '#ffcc33';
+      ctx.fillRect(px - Math.max(1.5, size / 160), py - Math.max(1.5, size / 160), Math.max(3, size / 80), Math.max(3, size / 80));
     }
     // 其他玩家
-    ctx.fillStyle = '#ffffff';
     for (const e of G.state.entities.values()) {
-      if (e.kind === 'player') ctx.fillRect(ox + e.x * scale - 1, oy + e.y * scale - 1, 2, 2);
+      if (e.kind !== 'player') continue;
+      if (me && e.id === me.id) continue;
+      ctx.fillStyle = '#f0f0f0';
+      const d = Math.max(2, size / 120);
+      ctx.fillRect(ox + e.x * scale - d / 2, oy + e.y * scale - d / 2, d, d);
     }
-    // 怪物(小點)
-    ctx.fillStyle = '#ff6040';
+    // 怪物
     for (const e of G.state.entities.values()) {
-      if (e.kind === 'monster') ctx.fillRect(ox + e.x * scale, oy + e.y * scale, 1.2, 1.2);
+      if (e.kind !== 'monster') continue;
+      ctx.fillStyle = '#ff6040';
+      const d = Math.max(1.5, size / 200);
+      ctx.fillRect(ox + e.x * scale, oy + e.y * scale, d, d);
     }
-    // 自己(箭頭)
-    ctx.fillStyle = '#ffd94a';
+    // 自己:金點 + 黑心
     const sx = ox + me.x * scale, sy = oy + me.y * scale;
-    ctx.beginPath();
-    ctx.arc(sx, sy, 3.5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#000';
-    ctx.beginPath();
-    ctx.arc(sx, sy, 1.5, 0, Math.PI * 2);
-    ctx.fill();
+    const rr = Math.max(3, size / 60);
+    ctx.fillStyle = '#ffd94a';
+    ctx.beginPath(); ctx.arc(sx, sy, rr, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,0.75)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.fillStyle = '#1a1008';
+    ctx.beginPath(); ctx.arc(sx, sy, rr * 0.42, 0, Math.PI * 2); ctx.fill();
+
     // 邊框
     ctx.strokeStyle = '#6a4e20';
+    ctx.lineWidth = 1;
     ctx.strokeRect(ox, oy, m.w * scale, m.h * scale);
+    if (size >= 300) {
+      ctx.strokeStyle = 'rgba(0,0,0,0.22)';
+      for (let x = 0; x <= m.w; x += 10) {
+        ctx.beginPath();
+        ctx.moveTo(ox + x * scale, oy);
+        ctx.lineTo(ox + x * scale, oy + m.h * scale);
+        ctx.stroke();
+      }
+      for (let y = 0; y <= m.h; y += 10) {
+        ctx.beginPath();
+        ctx.moveTo(ox, oy + y * scale);
+        ctx.lineTo(ox + m.w * scale, oy + y * scale);
+        ctx.stroke();
+      }
+    }
+  }
+
+  function drawMinimap() {
+    drawMapTo($('minimap-canvas'), 160);
   }
 
   // ============ panels ============
@@ -448,6 +518,7 @@ const UI = (() => {
       case 'ranking': html = panelRanking(); break;
       case 'settings': html = panelSettings(); break;
       case 'help': html = panelHelp(); break;
+      case 'map': html = panelMap(); break;
     }
     const div = document.createElement('div');
     div.className = 'panel';
@@ -490,6 +561,7 @@ const UI = (() => {
         break;
       }
       case 'settings': bindSettings(el); break;
+      case 'map': drawMapTo($('world-map-canvas'), 680); break;
     }
   }
 
@@ -933,6 +1005,21 @@ const UI = (() => {
     };
   }
 
+  // ---- world map ----
+  function panelMap() {
+    return `
+      <div class="panel-title">${T('ui.world_map')} — ${T((G.state.map && G.state.map.name) || '')} <button class="x" data-close>✕</button></div>
+      <div class="world-map-wrap"><canvas id="world-map-canvas" width="680" height="680"></canvas></div>
+      <div class="map-legend">
+        <span><i style="background:#ffd94a"></i>${T('ui.map_you')}</span>
+        <span><i style="background:#ffcc33"></i>${T('ui.map_npc')}</span>
+        <span><i style="background:#55ccff"></i>${T('ui.map_portal')}</span>
+        <span><i style="background:#ff6040"></i>${T('ui.map_monster')}</span>
+        <span><i style="background:#846a42"></i>${T('ui.map_blocked')}</span>
+      </div>
+      <div class="map-hint">${T('ui.map_hint')}</div>`;
+  }
+
   // ---- help ----
   function panelHelp() {
     return `
@@ -1060,6 +1147,7 @@ const UI = (() => {
       // light refresh only on self events
     }
     drawMinimap();
+    if (panelOpen.has('map')) drawMapTo($('world-map-canvas'), 680);
     updateTargetBar();
   }
 

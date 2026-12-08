@@ -380,15 +380,15 @@ const GEN = (() => {
       const liftR = frame === 3 ? 1 : 0;
       if (dir === 2) {
         // 側面:前後跨步
-        px(x, cx - 4 + stride, 26 - bob + liftL, 4, 9 - liftL, pants);
-        px(x, cx + 1 - stride, 26 - bob + liftR, 4, 9 - liftR, pants);
+        px(x, cx - 4 + stride, 24 - bob + liftL, 4, 11 - liftL, pants);
+        px(x, cx + 1 - stride, 24 - bob + liftR, 4, 11 - liftR, pants);
         px(x, cx - 5 + stride, 34 - liftL, 6, 2, boots);
         px(x, cx + 1 - stride, 34 - liftR, 6, 2, boots);
       } else {
-        px(x, cx - 5, 26 - bob + liftL, 4, 9 - liftL, pants);
-        px(x, cx + 1, 26 - bob + liftR, 4, 9 - liftR, pants);
-        px(x, cx - 5, 27 - bob, 1, 7, shade(pants, 0.2));
-        px(x, cx + 2, 27 - bob, 1, 7, shade(pants, 0.2));
+        px(x, cx - 5, 24 - bob + liftL, 4, 11 - liftL, pants);
+        px(x, cx + 1, 24 - bob + liftR, 4, 11 - liftR, pants);
+        px(x, cx - 5, 25 - bob, 1, 9, shade(pants, 0.2));
+        px(x, cx + 2, 25 - bob, 1, 9, shade(pants, 0.2));
         px(x, cx - 6, 34 - liftL, 5, 2, boots);
         px(x, cx + 1, 34 - liftR, 5, 2, boots);
       }
@@ -399,22 +399,22 @@ const GEN = (() => {
       }
     }
 
-    // 身體
+    // 身體(略短,把腿拉長,擺脫矮胖感)
     const tw = 12 + bulk * 2;
-    px(x, cx - tw / 2, topY + 1, tw, 14, body);
-    px(x, cx - tw / 2, topY + 1, 2, 13, bodyL);
-    px(x, cx + tw / 2 - 2, topY + 1, 2, 13, bodyD);
+    px(x, cx - tw / 2, topY + 1, tw, 12, body);
+    px(x, cx - tw / 2, topY + 1, 2, 11, bodyL);
+    px(x, cx + tw / 2 - 2, topY + 1, 2, 11, bodyD);
     // 胸甲中央
     if (!robe) {
-      px(x, cx - 3, topY + 3, 7, 8, bodyL);
+      px(x, cx - 3, topY + 3, 7, 7, bodyL);
       px(x, cx - 3, topY + 3, 7, 1, trim);
-      px(x, cx - 1, topY + 4, 3, 7, body);
-      px(x, cx - 2, topY + 11, 5, 1, trim);
+      px(x, cx - 1, topY + 4, 3, 6, body);
+      px(x, cx - 2, topY + 9, 5, 1, trim);
     }
     // 腰帶
-    px(x, cx - tw / 2, topY + 12, tw, 2, cfg.belt || '#3a2414');
-    px(x, cx - 1, topY + 12, 3, 2, trim);
-    px(x, cx - 1, topY + 12, 1, 1, shade(trim, 0.5));
+    px(x, cx - tw / 2, topY + 10, tw, 2, cfg.belt || '#3a2414');
+    px(x, cx - 1, topY + 10, 3, 2, trim);
+    px(x, cx - 1, topY + 10, 1, 1, shade(trim, 0.5));
 
     // 肩甲
     const sw = shoulderW;
@@ -438,20 +438,20 @@ const GEN = (() => {
     const armSwing = [0, 1, 0, -1][frame];
     if (dir === 2) {
       // 側面:前臂
-      px(x, cx + 4 + armSwing, topY + 4, 3, 9, body);
-      px(x, cx + 4 + armSwing, topY + 12, 3, 3, cfg.gauntlet || METAL_D);
-      px(x, cx + 4 + armSwing, topY + 15, 3, 2, skin);
+      px(x, cx + 4 + armSwing, topY + 4, 3, 8, body);
+      px(x, cx + 4 + armSwing, topY + 10, 3, 3, cfg.gauntlet || METAL_D);
+      px(x, cx + 4 + armSwing, topY + 13, 3, 2, skin);
       // 後臂露出一點
       px(x, cx - 6, topY + 5, 2, 8, bodyD);
     } else {
       const la = frame === 1 ? 1 : 0;
       const ra = frame === 3 ? 1 : 0;
-      px(x, cx - sw + 1, topY + 4 + la, 3, 9, body);
-      px(x, cx + sw - 4, topY + 4 + ra, 3, 9, body);
-      px(x, cx - sw + 1, topY + 11 + la, 3, 3, cfg.gauntlet || METAL_D);
-      px(x, cx + sw - 4, topY + 11 + ra, 3, 3, cfg.gauntlet || METAL_D);
-      px(x, cx - sw + 1, topY + 14 + la, 3, 2, skin);
-      px(x, cx + sw - 4, topY + 14 + ra, 3, 2, skin);
+      px(x, cx - sw + 1, topY + 4 + la, 3, 8, body);
+      px(x, cx + sw - 4, topY + 4 + ra, 3, 8, body);
+      px(x, cx - sw + 1, topY + 10 + la, 3, 3, cfg.gauntlet || METAL_D);
+      px(x, cx + sw - 4, topY + 10 + ra, 3, 3, cfg.gauntlet || METAL_D);
+      px(x, cx - sw + 1, topY + 12 + la, 3, 2, skin);
+      px(x, cx + sw - 4, topY + 12 + ra, 3, 2, skin);
       // 臂甲飾邊
       px(x, cx - sw + 1, topY + 7 + la, 3, 1, trim);
       px(x, cx + sw - 4, topY + 7 + ra, 3, 1, trim);
@@ -664,10 +664,10 @@ const GEN = (() => {
 
   // ---------- 角色定義 ----------
   const DEFS = {
-    // 玩家三職業
-    gen_warrior: { human: { body: '#7a241c', trim: '#d8a848', pants: '#2a1a12', boots: '#160c06', skin: SKIN, hair: '#1a0f08', cape: '#4a0f0c', weapon: 'sword', bulk: 1, spikes: true, eyes: '#1a0a08' } },
-    gen_wizard: { human: { robe: true, body: '#2a2a58', trim: '#c8a84a', pants: '#1a1a30', boots: '#120c18', skin: '#e0b090', hair: '#e8e8e8', beard: '#e8e8e8', beardLong: true, hat: '#2a2a58', weapon: 'staff', orb: '#b060ff', bulk: 0, eyes: '#2a1a10' } },
-    gen_taoist: { human: { robe: true, body: '#2e4a30', trim: '#d8c878', pants: '#1a2a18', boots: '#120c08', skin: SKIN, hair: '#1a1008', headband: '#d8c060', weapon: 'sword', weaponColor: '#c8d8e0', bulk: 0, eyes: '#1a0a08' } },
+    // 玩家三職業:高飽和度、厚甲、明確剪影
+    gen_warrior: { human: { body: '#8f2c20', trim: '#e8b84c', pants: '#2e1c12', boots: '#170c06', skin: SKIN, hair: '#180e06', cape: '#5a1410', helm: '#9aa2aa', helmType: 'plume', plume: '#d03028', weapon: 'sword', bulk: 0, spikes: true, eyes: '#1a0a08' } },
+    gen_wizard: { human: { robe: true, body: '#354a90', trim: '#e0c060', pants: '#1c2040', boots: '#120c18', skin: '#e8b890', hair: '#e8e8e8', beard: '#e8e8e8', beardLong: true, hat: '#2c3a78', weapon: 'staff', orb: '#8a70ff', bulk: 0, eyes: '#2a1a10' } },
+    gen_taoist: { human: { robe: true, body: '#3a6a3e', trim: '#e8d888', pants: '#1c2e1a', boots: '#120c08', skin: SKIN, hair: '#1a1008', headband: '#e8d060', weapon: 'sword', weaponColor: '#d8e8f0', bulk: 0, eyes: '#1a0a08' } },
     // 獸人
     gen_orc: { human: { body: '#5a4228', trim: '#8a6a40', pants: '#3a2a18', boots: '#1a1008', skin: '#6a8a3a', hair: '#1a1408', eyes: '#e84020', tusks: true, bulk: 1, weapon: 'axe', spikes: true } },
     gen_orc_archer: { human: { body: '#4a3a20', trim: '#a08040', pants: '#2a2010', boots: '#1a1008', skin: '#6a8a3a', hair: '#141a08', eyes: '#e84020', tusks: true, bulk: 0, weapon: 'bow' } },
@@ -695,13 +695,13 @@ const GEN = (() => {
     gen_summon_skeleton: { human: { body: '#3a3428', trim: '#8a8070', pants: '#2a2418', boots: '#1a1408', skin: '#d8d0c0', skull: true, bones: true, weapon: 'sword', eyes: '#0a0806' } },
     gen_summon_beast: { beast: { body: '#4a3a28', head: '#6a5838', legs: '#2a2010', eye: '#ff4030', tail: '#4a3a28', bulk: 1, ears: true } },
     // NPC
-    gen_merchant: { human: { robe: true, body: '#5a4828', trim: '#c8a858', pants: '#3a2c18', boots: '#1a1008', skin: SKIN, hair: '#1a1008', beard: '#3a2c18', belt: '#3a2414', bulk: 1 } },
-    gen_elder: { human: { robe: true, body: '#484020', trim: '#a89858', pants: '#302818', boots: '#1a1408', skin: SKIN_D, hair: '#d8d0c0', beard: '#d8d0c0', beardLong: true, hat: '#5a4a28', weapon: 'staff', orb: '#a0c0ff', bulk: 0 } },
-    gen_smith: { human: { body: '#4a3020', trim: '#8a6040', pants: '#2a1c10', boots: '#1a0c04', skin: '#c89058', hair: '#1a0c04', beard: '#2a1c10', bulk: 2, belt: '#2a1a0c', knee: '#3a2414' } },
-    gen_miner: { human: { body: '#5a4a30', trim: '#8a7850', pants: '#3a2c18', boots: '#1a1008', skin: '#c89058', helm: '#8a7a40', helmType: 'cap', hair: '#1a1008', bulk: 1, belt: '#3a2414' } },
-    gen_keeper: { human: { body: '#4a4030', trim: '#807058', pants: '#302818', boots: '#1a1008', skin: SKIN, hair: '#2a1c10', bulk: 0, belt: '#2a2010' } },
-    gen_guard: { human: { body: '#4a3828', trim: '#a88848', pants: '#2a2018', boots: '#140c06', skin: SKIN, helm: '#6a5a30', helmType: 'plume', plume: '#c03028', weapon: 'spear', bulk: 1 } },
-    gen_maiden: { human: { robe: true, body: '#803040', trim: '#e8a0a0', pants: '#482028', boots: '#2a1018', skin: '#e8c8a8', hair: '#a06030', eyes: '#2a1408', bulk: 0 } },
+    gen_merchant: { human: { robe: true, body: '#7a6030', trim: '#e0c068', pants: '#3a2c18', boots: '#1a1008', skin: SKIN, hair: '#1a1008', beard: '#3a2c18', hat: '#4a3820', belt: '#3a2414', bulk: 1 } },
+    gen_elder: { human: { robe: true, body: '#5e5428', trim: '#c8b868', pants: '#302818', boots: '#1a1408', skin: SKIN_D, hair: '#e8e0d0', beard: '#e8e0d0', beardLong: true, hat: '#5a4a28', weapon: 'staff', orb: '#a0c0ff', bulk: 0 } },
+    gen_smith: { human: { body: '#6a4428', trim: '#b07a48', pants: '#2a1c10', boots: '#1a0c04', skin: '#d09860', hair: '#1a0c04', beard: '#2a1c10', bulk: 2, belt: '#2a1a0c', knee: '#3a2414' } },
+    gen_miner: { human: { body: '#6a5636', trim: '#a08a5a', pants: '#3a2c18', boots: '#1a1008', skin: '#d09860', helm: '#b08a38', helmType: 'cap', hair: '#1a1008', bulk: 1, belt: '#3a2414' } },
+    gen_keeper: { human: { body: '#5c5240', trim: '#a09070', pants: '#302818', boots: '#1a1008', skin: SKIN, hair: '#2a1c10', hat: '#3a3020', bulk: 0, belt: '#2a2010' } },
+    gen_guard: { human: { body: '#5e4a30', trim: '#c8a858', pants: '#2a2018', boots: '#140c06', skin: SKIN, helm: '#8a929a', helmType: 'plume', plume: '#d03028', weapon: 'spear', bulk: 1 } },
+    gen_maiden: { human: { robe: true, body: '#a03a50', trim: '#f0b0b0', pants: '#482028', boots: '#2a1018', skin: '#f0d0b0', hair: '#b06a34', eyes: '#2a1408', headband: '#e8c060', bulk: 0 } },
     gen_scarecrow: { human: { body: '#8a7038', trim: '#a88848', pants: '#5a4020', boots: '#3a2810', skin: '#e0c088', hair: '#d8c058', hat: '#6a5028', bulk: 0 } },
     // 野獸
     gen_chicken: { beast: { body: '#d8b838', head: '#e8c858', legs: '#c89028', eye: '#101010', small: 1 } },

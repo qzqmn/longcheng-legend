@@ -178,13 +178,13 @@ export class GameMap {
         break;
       }
       case 'town': {
-        // 城內以夯土/碎石為主,草地以不規則區塊點綴,避免棋盤格
-        groundTile(5 + Math.floor(rng() * 3));
-        for (let k = 0; k < 34; k++) {
+        // 傳奇城鎮:橄欖綠草地為底,夯土/碎石小塊點綴,大道為黃土
+        groundTile(1 + Math.floor(rng() * 4));
+        for (let k = 0; k < 60; k++) {
           const gx = randIntRng(rng, 6, this.w - 7);
           const gy = randIntRng(rng, 6, this.h - 7);
           const rad = 1.5 + rng() * 3.5;
-          const gt = 1 + Math.floor(rng() * 4);
+          const gt = 5 + Math.floor(rng() * 3);
           for (let y = Math.floor(gy - rad); y <= Math.ceil(gy + rad); y++) {
             for (let x = Math.floor(gx - rad); x <= Math.ceil(gx + rad); x++) {
               if (!this.inBounds(x, y)) continue;
@@ -255,27 +255,64 @@ export class GameMap {
         // 廣場中央守護石像(阻擋)
         this.setObject(cx, cy, 74, true);
 
-        // 城內建築:沿大道與廣場排列的街區
-        const blocks: [number, number, number, number][] = [
-          [8, 8, 7, 5], [18, 8, 7, 5], [28, 8, 8, 6],
-          [8, 16, 8, 6], [19, 16, 7, 6], [29, 16, 7, 6],
-          [8, 25, 7, 7], [17, 25, 7, 6], [26, 25, 9, 7],
-          [44, 8, 8, 5], [54, 8, 7, 6], [63, 8, 9, 5],
-          [44, 16, 8, 6], [54, 16, 9, 6], [65, 16, 6, 6],
-          [44, 25, 8, 7], [54, 25, 7, 6], [63, 25, 8, 7],
-          [8, 43, 7, 6], [17, 43, 7, 6], [26, 49, 8, 6],
-          [8, 51, 8, 7], [17, 50, 7, 6], [8, 60, 7, 7],
-          [17, 59, 8, 6], [27, 58, 7, 7],
-          [54, 43, 7, 7], [63, 43, 8, 6], [44, 49, 8, 6],
-          [54, 51, 7, 7], [63, 51, 8, 6], [44, 57, 7, 7],
-          [54, 61, 7, 6], [63, 60, 8, 7], [44, 65, 5, 3],
-        ];
-        for (const [bx, by, bw, bh] of blocks) {
-          const style = Math.floor(rng() * 3);
-          const baseTile = style === 0 ? 48 + Math.floor(rng() * 5)
-            : style === 1 ? 53 + Math.floor(rng() * 4)
-              : 57 + Math.floor(rng() * 3);
-          this.fill(bx, by, bx + bw - 1, by + bh - 1, baseTile, 'objects', true);
+        // 城內建築:傳奇式密集小屋。3×3~4×4 的民房沿窄巷排列,
+        // 不再使用 7×5 以上的大倉庫,避免屋頂連成一整片。
+        const buildDistrict = (x0: number, x1: number, y0: number, y1: number) => {
+          let row = 0;
+          let y = y0;
+          while (y + 3 <= y1) {
+            const bh = 3 + Math.floor(rng() * 2); // 3~4
+            let col = 0;
+            let x = x0;
+            while (x + 3 <= x1) {
+              const bw = 3 + Math.floor(rng() * 2); // 3~4
+              const w = Math.min(bw, x1 - x + 1);
+              const h = Math.min(bh, y1 - y + 1);
+              if (w >= 3 && h >= 3) {
+                const r = rng();
+                // 灰瓦最多,其次褐瓦/青瓦,讓屋頂有層次
+                const baseTile = r < 0.55 ? 57 + Math.floor(rng() * 3)
+                  : r < 0.8 ? 53 + Math.floor(rng() * 4)
+                    : 48 + Math.floor(rng() * 5);
+                this.fill(x, y, x + w - 1, y + h - 1, baseTile, 'objects', true);
+              }
+              x += bw + 2 + Math.floor(rng() * 2);
+              col++;
+            }
+            y += bh + 2 + Math.floor(rng() * 2);
+            row++;
+          }
+        };
+        buildDistrict(8, 36, 8, 34);
+        buildDistrict(44, 72, 8, 34);
+        buildDistrict(8, 36, 46, 72);
+        buildDistrict(44, 72, 46, 72);
+
+        // 房屋四周被踩踏出的黃土,讓草地與建築之間不再是一刀切的綠色
+        for (let y = m + 2; y < this.h - 1 - m; y++) {
+          for (let x = m + 2; x < this.w - 1 - m; x++) {
+            const i = this.idx(x, y);
+            if (this.blocked[i]) continue;
+            const g = this.ground[i];
+            if (g >= 14) continue; // 保留道路、廣場與水面
+            let nearBuilding = false;
+            for (let oy = -1; oy <= 1 && !nearBuilding; oy++) {
+              for (let ox = -1; ox <= 1; ox++) {
+                const nx = x + ox, ny = y + oy;
+                if (this.inBounds(nx, ny) && this.blocked[this.idx(nx, ny)]) { nearBuilding = true; break; }
+              }
+            }
+            if (nearBuilding && rng() < 0.62) this.ground[i] = 5 + Math.floor(rng() * 3);
+          }
+        }
+        // 草地上的零星野花,打散大片單色
+        for (let f = 0; f < 240; f++) {
+          const fx = randIntRng(rng, m + 3, this.w - 4 - m);
+          const fy = randIntRng(rng, m + 3, this.h - 4 - m);
+          const fi = this.idx(fx, fy);
+          if (this.blocked[fi]) continue;
+          const fg = this.ground[fi];
+          if (fg <= 4 && rng() < 0.7) this.ground[fi] = 24 + Math.floor(rng() * 2);
         }
 
         // 街燈(廣場四角 + 大道兩側,不阻擋)
